@@ -3,10 +3,11 @@
  * single toggle silences the whole table. Audio: Kenney "Casino Audio" +
  * "Interface Sounds" packs (CC0), converted to m4a for iOS + Android.
  *
- * Uses expo-audio's imperative API: one AudioPlayer per effect, created
- * lazily on first play and reused (seekTo(0) restarts overlapping cues).
+ * Uses expo-audio's imperative API (Web Audio on the web build, see
+ * audio.web.ts): one AudioPlayer per effect, created lazily on first play
+ * and reused (seekTo(0) restarts overlapping cues).
  */
-import { AudioPlayer, createAudioPlayer, setAudioModeAsync } from 'expo-audio';
+import { AudioPlayer, createAudioPlayer, setAudioModeAsync } from './audio';
 import { getLang } from './i18n';
 import { getSettings } from './settings';
 

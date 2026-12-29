@@ -294,6 +294,7 @@ const makeStyles = (theme: Theme) =>
     },
     input: {
       flex: 1,
+      minWidth: 0, // a web <input> won't shrink below its default size otherwise
       height: 44,
       borderRadius: theme.radius.md,
       borderWidth: 1.5,

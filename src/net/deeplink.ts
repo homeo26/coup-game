@@ -7,11 +7,19 @@
  *   https://coup-game-rooms.web.app/join/ABCD (Android App Link; the page
  *                                              also offers the install)
  * A `?code=ABCD` query is accepted too, for hand-written links.
+ * The web build shares its own address instead (.../coup-game/?code=ABCD),
+ * so a friend without the app can play in the browser. A query, not a
+ * path: GitHub Pages answers unknown paths with a 404 status.
  */
+import { Platform } from 'react-native';
+
 export const LINK_HOST = 'coup-game-rooms.web.app';
 
 /** Shareable https link for a room code. */
 export function joinLink(code: string): string {
+  if (Platform.OS === 'web') {
+    return `${window.location.origin}${process.env.EXPO_BASE_URL ?? ''}/?code=${code.toUpperCase()}`;
+  }
   return `https://${LINK_HOST}/join/${code.toUpperCase()}`;
 }
 

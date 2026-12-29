@@ -51,6 +51,16 @@
         }
       ]
     },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/icon.png",
+      "name": "Coup",
+      "shortName": "Coup",
+      "themeColor": "#12100d",
+      "backgroundColor": "#12100d",
+      "description": "Coup, the bluffing card game. Play online with friends by room code, or offline against bots. Arabic and English."
+    },
     "plugins": [
       "expo-router",
       "expo-status-bar",

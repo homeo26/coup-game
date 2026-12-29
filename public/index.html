@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="%LANG_ISO_CODE%">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>%WEB_TITLE%</title>
+    <link rel="manifest" href="/coup-game/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/coup-game/icons/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Coup" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta property="og:title" content="Coup — كوب" />
+    <meta property="og:description" content="The bluffing card game on your phone. Play friends by room code, or bots offline." />
+    <meta property="og:image" content="https://homeo26.github.io/coup-game/icons/icon-512.png" />
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        background: #12100d;
+      }
+      body {
+        overflow: hidden;
+        overscroll-behavior: none;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-text-size-adjust: 100%;
+      }
+      input,
+      textarea {
+        -webkit-user-select: text;
+        user-select: text;
+      }
+      #root {
+        display: flex;
+        flex: 1;
+        height: 100%;
+        height: 100dvh;
+      }
+      /* Wider screens get the phone-shaped table, centred. */
+      @media (min-width: 640px) {
+        body {
+          background: radial-gradient(ellipse at center, #241c14 0%, #0a0907 70%);
+        }
+        #root {
+          max-width: 460px;
+          margin: 0 auto;
+          box-shadow: 0 0 60px rgba(0, 0, 0, 0.6);
+        }
+        /* react-native-web mounts modals (sheets, the log) outside #root. */
+        body > div:not(#root) [aria-modal='true'] {
+          left: calc(50% - 230px) !important;
+          right: calc(50% - 230px) !important;
+        }
+      }
+      .boot {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #12100d;
+      }
+      .boot img {
+        width: 96px;
+        height: 96px;
+        border-radius: 22px;
+        animation: boot 1.6s ease-in-out infinite;
+      }
+      @keyframes boot {
+        50% { opacity: 0.45; transform: scale(0.96); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot img { animation: none; }
+      }
+    </style>
+  </head>
+
+  <body>
+    <noscript>Coup needs JavaScript to run.</noscript>
+    <div id="root"><div class="boot"><img src="/coup-game/icons/icon-192.png" alt="Coup" /></div></div>
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('/coup-game/sw.js', { scope: '/coup-game/' }).catch(function () {});
+        });
+      }
+    </script>
+  </body>
+</html>

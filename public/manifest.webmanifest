@@ -1,0 +1,18 @@
+{
+  "id": "/coup-game/",
+  "name": "Coup — كوب",
+  "short_name": "Coup",
+  "description": "Coup, the bluffing card game. Play online with friends by room code, or offline against bots. Arabic and English.",
+  "start_url": "/coup-game/",
+  "scope": "/coup-game/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#12100d",
+  "theme_color": "#12100d",
+  "categories": ["games"],
+  "icons": [
+    { "src": "/coup-game/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/coup-game/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/coup-game/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

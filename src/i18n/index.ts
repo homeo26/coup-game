@@ -89,6 +89,7 @@ export const dict = {
     en: 'Join my Coup game — room {code}:\n{link}',
     ar: 'انضم إلى لعبة كوب — الغرفة {code}:\n{link}',
   },
+  inviteCopied: { en: 'Invite link copied. Paste it to your friends.', ar: 'تم نسخ رابط الدعوة. الصقه لأصدقائك.' },
   players: { en: 'Players', ar: 'اللاعبون' },
   host: { en: 'Host', ar: 'المضيف' },
   you: { en: 'You', ar: 'أنت' },
@@ -383,6 +384,7 @@ export const dict = {
   offlineTable: { en: 'vs bots', ar: 'ضد الروبوتات' },
   shareRecap: { en: 'Share result', ar: 'شارك النتيجة' },
   shareFailed: { en: 'Could not share the card', ar: 'تعذّرت مشاركة البطاقة' },
+  resultSaved: { en: 'Result card saved to your downloads', ar: 'حُفظت بطاقة النتيجة في التنزيلات' },
   tableSkinSetting: { en: 'Table', ar: 'الطاولة' },
   tableSkinDesc: {
     en: 'What the table is made of — cloth and rim only',
