@@ -3,7 +3,7 @@
  * start button for the host (2–6 players).
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
@@ -86,93 +86,101 @@ export function LobbyScreen() {
         <View style={{ width: 38 }} />
       </View>
 
-      <Animated.View entering={FadeInDown.duration(350)} style={styles.codeCard}>
-        <Text style={styles.codeLabel}>{t('roomCode')}</Text>
-        <Pressy scaleTo={0.97} onPress={shareCode}>
-          <Text style={styles.code}>{room.code}</Text>
-        </Pressy>
-        <View style={[styles.shareRow, rtl && styles.rowReverse]}>
-          <Ionicons name="share-social-outline" size={14} color={theme.colors.inkSoft} />
-          <Text style={styles.shareHint}>{t('shareCode')}</Text>
+      {/* Scrolls when the room doesn't fit (six players, a short screen);
+          otherwise the footer sits at the bottom as before. */}
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <Animated.View entering={FadeInDown.duration(350)} style={styles.codeCard}>
+          <Text style={styles.codeLabel}>{t('roomCode')}</Text>
+          <Pressy scaleTo={0.97} onPress={shareCode}>
+            <Text style={styles.code}>{room.code}</Text>
+          </Pressy>
+          <View style={[styles.shareRow, rtl && styles.rowReverse]}>
+            <Ionicons name="share-social-outline" size={14} color={theme.colors.inkSoft} />
+            <Text style={styles.shareHint}>{t('shareCode')}</Text>
+          </View>
+        </Animated.View>
+
+        <Text style={[styles.section, rtl && styles.rtlText]}>{t('timerTitle')}</Text>
+        <View style={[styles.timerRow, rtl && styles.rowReverse]}>
+          {[0, 30, 60].map((secs) => {
+            const selected = (room.timerSec ?? 0) === secs;
+            return (
+              <Pressy
+                key={secs}
+                scaleTo={0.94}
+                disabled={!isHost}
+                noDimWhenDisabled
+                onPress={() => {
+                  haptics.selection();
+                  sound.play('select');
+                  setTimer(secs);
+                }}
+                style={[styles.timerChip, selected && styles.timerChipSel]}
+              >
+                <Text style={[styles.timerChipText, selected && styles.timerChipTextSel]}>
+                  {secs === 0 ? t('timerOff') : t('timerSecs', { n: secs })}
+                </Text>
+              </Pressy>
+            );
+          })}
         </View>
-      </Animated.View>
+        <Text style={[styles.timerHint, rtl && styles.rtlText]}>
+          {isHost ? t('timerHint') : t('timerHintGuest')}
+        </Text>
 
-      <Text style={[styles.section, rtl && styles.rtlText]}>{t('timerTitle')}</Text>
-      <View style={[styles.timerRow, rtl && styles.rowReverse]}>
-        {[0, 30, 60].map((secs) => {
-          const selected = (room.timerSec ?? 0) === secs;
-          return (
-            <Pressy
-              key={secs}
-              scaleTo={0.94}
-              disabled={!isHost}
-              noDimWhenDisabled
-              onPress={() => {
-                haptics.selection();
-                sound.play('select');
-                setTimer(secs);
-              }}
-              style={[styles.timerChip, selected && styles.timerChipSel]}
+        <Text style={[styles.section, rtl && styles.rtlText]}>
+          {t('players')} ({room.roster.length}/6)
+        </Text>
+        <View style={styles.list}>
+          {room.roster.map((p, i) => (
+            <Animated.View
+              key={p.id}
+              entering={FadeInDown.duration(300).delay(Math.min(i * 50, 250))}
+              layout={LinearTransition.duration(200)}
+              style={[styles.playerRow, rtl && styles.rowReverse]}
             >
-              <Text style={[styles.timerChipText, selected && styles.timerChipTextSel]}>
-                {secs === 0 ? t('timerOff') : t('timerSecs', { n: secs })}
+              <Avatar id={p.avatar} size={36} ring={2} />
+              <Text style={[styles.playerName, rtl && styles.rtlText]} numberOfLines={1}>
+                {p.name}
               </Text>
-            </Pressy>
-          );
-        })}
-      </View>
-      <Text style={[styles.timerHint, rtl && styles.rtlText]}>
-        {isHost ? t('timerHint') : t('timerHintGuest')}
-      </Text>
+              {p.id === room.hostId ? (
+                <View style={styles.badge}>
+                  <Ionicons name="star" size={10} color={theme.colors.inkOnGold} />
+                  <Text style={styles.badgeText}>{t('host')}</Text>
+                </View>
+              ) : null}
+              {p.id === myId ? (
+                <View style={[styles.badge, styles.youBadge]}>
+                  <Text style={styles.badgeText}>{t('you')}</Text>
+                </View>
+              ) : null}
+            </Animated.View>
+          ))}
+        </View>
 
-      <Text style={[styles.section, rtl && styles.rtlText]}>
-        {t('players')} ({room.roster.length}/6)
-      </Text>
-      <View style={styles.list}>
-        {room.roster.map((p, i) => (
-          <Animated.View
-            key={p.id}
-            entering={FadeInDown.duration(300).delay(Math.min(i * 50, 250))}
-            layout={LinearTransition.duration(200)}
-            style={[styles.playerRow, rtl && styles.rowReverse]}
-          >
-            <Avatar id={p.avatar} size={36} ring={2} />
-            <Text style={[styles.playerName, rtl && styles.rtlText]} numberOfLines={1}>
-              {p.name}
-            </Text>
-            {p.id === room.hostId ? (
-              <View style={styles.badge}>
-                <Ionicons name="star" size={10} color={theme.colors.inkOnGold} />
-                <Text style={styles.badgeText}>{t('host')}</Text>
-              </View>
-            ) : null}
-            {p.id === myId ? (
-              <View style={[styles.badge, styles.youBadge]}>
-                <Text style={styles.badgeText}>{t('you')}</Text>
-              </View>
-            ) : null}
-          </Animated.View>
-        ))}
-      </View>
-
-      <View style={styles.footer}>
-        {isHost ? (
-          <>
-            {!canStart ? <Text style={styles.waitText}>{t('needTwo')}</Text> : null}
-            <Pressy
-              scaleTo={0.96}
-              style={[styles.startBtn, (!canStart || starting) && styles.btnDisabled]}
-              disabled={!canStart || starting}
-              onPress={onStart}
-            >
-              <Ionicons name="play" size={20} color={theme.colors.inkOnGold} />
-              <Text style={styles.startText}>{starting ? '…' : t('startGame')}</Text>
-            </Pressy>
-          </>
-        ) : (
-          <Text style={styles.waitText}>{t('waitingHost')}</Text>
-        )}
-      </View>
+        <View style={styles.footer}>
+          {isHost ? (
+            <>
+              {!canStart ? <Text style={styles.waitText}>{t('needTwo')}</Text> : null}
+              <Pressy
+                scaleTo={0.96}
+                style={[styles.startBtn, (!canStart || starting) && styles.btnDisabled]}
+                disabled={!canStart || starting}
+                onPress={onStart}
+              >
+                <Ionicons name="play" size={20} color={theme.colors.inkOnGold} />
+                <Text style={styles.startText}>{starting ? '…' : t('startGame')}</Text>
+              </Pressy>
+            </>
+          ) : (
+            <Text style={styles.waitText}>{t('waitingHost')}</Text>
+          )}
+        </View>
+      </ScrollView>
       <MessageSheet message={notice} onClose={() => setNotice(null)} />
     </SafeAreaView>
   );
@@ -184,6 +192,8 @@ const makeStyles = (theme: Theme) =>
       flex: 1,
       backgroundColor: theme.colors.background,
     },
+    scroll: { flex: 1 },
+    scrollContent: { flexGrow: 1 },
     header: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -260,6 +270,7 @@ const makeStyles = (theme: Theme) =>
       flexDirection: 'row',
       gap: 8,
       marginBottom: 6,
+      paddingHorizontal: 20,
     },
     timerChip: {
       flex: 1,
@@ -288,6 +299,7 @@ const makeStyles = (theme: Theme) =>
       fontFamily: font('semibold'),
       color: theme.colors.inkFaint,
       marginBottom: 14,
+      paddingHorizontal: 22,
     },
     playerRow: {
       flexDirection: 'row',

@@ -2180,42 +2180,49 @@ export function GameScreen() {
       {/* Game over — final standings */}
       {g.phase === 'game_over' && winner ? (
         <Animated.View entering={FadeIn.duration(350)} style={styles.winOverlay}>
-          <Animated.View
-            entering={FadeInDown.duration(400).delay(120)}
-            exiting={FadeOut.duration(220)}
-            style={styles.winCard}
+          {/* scrolls when the standings are taller than the screen */}
+          <ScrollView
+            style={styles.winScroll}
+            contentContainerStyle={styles.winScrollContent}
+            showsVerticalScrollIndicator={false}
           >
-            <Text style={styles.winTitle}>
-              {winner.id === me.id ? t('youWin') : t('winnerIs', { name: winner.name })}
-            </Text>
-            {/* the card the players see IS the card that gets shared */}
-            <ViewShot ref={recapRef} options={{ format: 'png', quality: 1 }}>
-              <RecapCard
-                g={g}
-                meId={me.id}
-                avatarOf={avatarOf}
-                skinId={skinId}
-                code={isLocal ? undefined : room!.code}
-              />
-            </ViewShot>
-            <Pressy
-              scaleTo={0.95}
-              disabled={sharing}
-              style={[styles.neutralBtn, styles.shareBtn]}
-              onPress={shareRecap}
+            <Animated.View
+              entering={FadeInDown.duration(400).delay(120)}
+              exiting={FadeOut.duration(220)}
+              style={styles.winCard}
             >
-              <Ionicons name="share-outline" size={17} color={theme.colors.ink} />
-              <Text style={styles.neutralBtnText}>{t('shareRecap')}</Text>
-            </Pressy>
-            {room!.hostId === me.id ? (
-              <Pressy scaleTo={0.95} style={styles.goldBtn} onPress={() => again()}>
-                <Text style={styles.goldBtnText}>{t('playAgain')}</Text>
+              <Text style={styles.winTitle}>
+                {winner.id === me.id ? t('youWin') : t('winnerIs', { name: winner.name })}
+              </Text>
+              {/* the card the players see IS the card that gets shared */}
+              <ViewShot ref={recapRef} options={{ format: 'png', quality: 1 }}>
+                <RecapCard
+                  g={g}
+                  meId={me.id}
+                  avatarOf={avatarOf}
+                  skinId={skinId}
+                  code={isLocal ? undefined : room!.code}
+                />
+              </ViewShot>
+              <Pressy
+                scaleTo={0.95}
+                disabled={sharing}
+                style={[styles.neutralBtn, styles.shareBtn]}
+                onPress={shareRecap}
+              >
+                <Ionicons name="share-outline" size={17} color={theme.colors.ink} />
+                <Text style={styles.neutralBtnText}>{t('shareRecap')}</Text>
               </Pressy>
-            ) : null}
-            <Pressy scaleTo={0.95} style={styles.neutralBtn} onPress={() => leave()}>
-              <Text style={styles.neutralBtnText}>{t('backHome')}</Text>
-            </Pressy>
-          </Animated.View>
+              {room!.hostId === me.id ? (
+                <Pressy scaleTo={0.95} style={styles.goldBtn} onPress={() => again()}>
+                  <Text style={styles.goldBtnText}>{t('playAgain')}</Text>
+                </Pressy>
+              ) : null}
+              <Pressy scaleTo={0.95} style={styles.neutralBtn} onPress={() => leave()}>
+                <Text style={styles.neutralBtnText}>{t('backHome')}</Text>
+              </Pressy>
+            </Animated.View>
+          </ScrollView>
         </Animated.View>
       ) : null}
 
@@ -3202,6 +3209,10 @@ const makeStyles = (theme: Theme) =>
       right: 0,
       bottom: 0,
       backgroundColor: 'rgba(10, 8, 6, 0.88)',
+    },
+    winScroll: { flex: 1 },
+    winScrollContent: {
+      flexGrow: 1,
       alignItems: 'center',
       justifyContent: 'center',
       padding: 28,
