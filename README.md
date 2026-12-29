@@ -8,6 +8,12 @@ Arabic + English. A felt card table with animal avatars, illustrated
 cyborg cards, a neon home screen lit by the five characters' colours, and
 voiced characters that announce their own actions.
 
+**Play in the browser:** [homeo26.github.io/coup-game](https://homeo26.github.io/coup-game/)
+— the same app as a mobile web app. Open it on any phone, add it to the
+home screen, and it runs full screen like the native build; games against
+bots keep working offline once it has loaded. Web and app players can sit
+at the same table.
+
 ## Screenshots
 
 | Home | The table | Deck tracker | Table chat |
@@ -39,7 +45,9 @@ coup_rooms/{code}")]
 
 Rooms are shareable as links — `https://coup-game-rooms.web.app/join/ABCD`
 opens straight into the app (or offers the install), so nobody has to
-dictate a code. The host can also set a **30s or 60s turn timer**; when it
+dictate a code. The web app shares its own address instead
+(`https://homeo26.github.io/coup-game/?code=ABCD`), which opens the room
+in the browser. The host can also set a **30s or 60s turn timer**; when it
 expires the table moves on by itself instead of stalling.
 
 No backend server. The full `GameState` lives in a single Firestore doc
@@ -143,6 +151,25 @@ FIRESTORE_EMULATOR=localhost:8080 npx tsx scripts/bot.ts auto CODE Bot1
 
 `scripts/bot.ts` is a headless player (join / auto-play / scripted
 one-shot moves) used for multiplayer testing.
+
+### Web app
+
+```bash
+npm run web          # dev server
+npm run build:web    # static build in dist/
+```
+
+The web build is the same Expo Router app through react-native-web.
+Native-only pieces have `.web.tsx` / `.web.ts` stand-ins: the tab pager
+(`src/components/Pager.web.tsx`, a scroll-snapped ScrollView) and sharing
+(`src/share.web.ts`: the Web Share API, else the clipboard or a
+download). `scripts/web-postbuild.js` adds a `404.html` fallback (so
+`/coup-game/join/ABCD` still boots the app) and a service worker that
+precaches the app for offline play. `public/` holds the HTML shell, the
+web manifest and the home-screen icons.
+
+Every push to `main` builds and deploys it to GitHub Pages
+(`.github/workflows/pages.yml`).
 
 ## Releases
 

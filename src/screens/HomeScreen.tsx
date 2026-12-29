@@ -166,7 +166,10 @@ export function HomeScreen() {
     if (!code || handled.current === code) return;
     handled.current = code;
     setCodeInput(code);
+    animatePanel('join');
     setPanel('join');
+    // web: clear ?code= so a reload doesn't rejoin a finished room
+    if (Platform.OS === 'web') window.history.replaceState(null, '', window.location.pathname);
     const who = (name ?? playerName).trim();
     if (who && !busy) onJoin(code);
   };
@@ -223,26 +226,28 @@ export function HomeScreen() {
     }
   }, [botCount, panel, boxH]);
 
+  /** Slide the panel slot to `next`, or close it. */
+  const animatePanel = (next: Panel) => {
+    if (next) {
+      const to = ORDER.indexOf(next);
+      const ease = { duration: 240, easing: Easing.out(Easing.cubic) };
+      indicator.value = withTiming(to, ease);
+      indicatorShown.value = withTiming(1, { duration: 140 });
+      slide.value = withTiming(to, ease);
+      shown.value = withTiming(1, { duration: 200, easing: Easing.out(Easing.quad) });
+      boxH.value = withTiming(next === 'offline' ? offlinePanelH(botCount) : JOIN_PANEL_H, ease);
+    } else {
+      indicatorShown.value = withTiming(0, { duration: 140 });
+      shown.value = withTiming(0, { duration: 180, easing: Easing.in(Easing.quad) });
+    }
+  };
+
   const openPanel = (p: Panel) => {
     haptics.selection();
     sound.play('select');
     setPanel((cur) => {
       const next = cur === p ? null : p;
-      if (next) {
-        const to = ORDER.indexOf(next);
-        const ease = { duration: 240, easing: Easing.out(Easing.cubic) };
-        indicator.value = withTiming(to, ease);
-        indicatorShown.value = withTiming(1, { duration: 140 });
-        slide.value = withTiming(to, ease);
-        shown.value = withTiming(1, { duration: 200, easing: Easing.out(Easing.quad) });
-        boxH.value = withTiming(
-          next === 'offline' ? offlinePanelH(botCount) : JOIN_PANEL_H,
-          ease,
-        );
-      } else {
-        indicatorShown.value = withTiming(0, { duration: 140 });
-        shown.value = withTiming(0, { duration: 180, easing: Easing.in(Easing.quad) });
-      }
+      animatePanel(next);
       return next;
     });
   };
@@ -526,6 +531,7 @@ const makeStyles = (theme: Theme) =>
     },
     nameInput: {
       flex: 1,
+      minWidth: 0, // a web <input> won't shrink below its default size otherwise
       height: 46,
       color: theme.colors.ink,
       fontFamily: font('bold'),
@@ -585,6 +591,7 @@ const makeStyles = (theme: Theme) =>
     joinRow: { flexDirection: 'row', gap: 10 },
     codeInput: {
       flex: 1,
+      minWidth: 0, // a web <input> won't shrink below its default size otherwise
       height: 52,
       borderRadius: theme.radius.sm,
       borderWidth: 1.5,

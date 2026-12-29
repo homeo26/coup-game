@@ -47,7 +47,7 @@ import Animated, {
 import { Theme, font, latinFont, roleColors, useStyles, useTheme } from '../theme';
 import ViewShot, { type ViewShotRef } from 'react-native-view-shot';
 import { skinOf } from '../skins';
-import * as Sharing from 'expo-sharing';
+import { shareImage } from '../share';
 import { RecapCard } from '../components/RecapCard';
 import { Pressy } from '../components/Pressy';
 import { Hourglass } from '../components/Hourglass';
@@ -1292,8 +1292,9 @@ export function GameScreen() {
       sound.play('select');
       const uri = await recapRef.current?.capture();
       if (!uri) throw new Error('capture failed');
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: t('shareRecap') });
+      const shared = await shareImage(uri, t('shareRecap'));
+      if (shared === 'saved') {
+        setNotice({ icon: 'download-outline', title: t('appName'), body: t('resultSaved') });
       }
     } catch {
       setNotice({ icon: 'image-outline', title: t('appName'), body: t('shareFailed') });

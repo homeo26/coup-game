@@ -7,6 +7,7 @@
  * Players live on a global so a module re-evaluation (Fast Refresh, or a
  * double import) can't leave a second loop playing underneath.
  */
+import { Platform } from 'react-native';
 import { AudioPlayer, createAudioPlayer } from 'expo-audio';
 import { ensureAudioMode } from './sound';
 
@@ -31,6 +32,11 @@ store.timers = store.timers ?? [];
 
 let enabled = false;
 
+/** Browsers refuse audio before the first tap; until then the web build waits (see the end of the file). */
+const mayStart = () =>
+  Platform.OS !== 'web' ||
+  (navigator as { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive !== false;
+
 function player(scene: Scene): AudioPlayer | null {
   try {
     let p = store.players![scene];
@@ -51,7 +57,7 @@ function fade(scene: Scene, to: number) {
   const p = player(scene);
   if (!p) return;
   try {
-    if (to > 0 && !p.playing) p.play();
+    if (to > 0 && !p.playing && mayStart()) p.play();
   } catch {}
   const steps = 14;
   const from = p.volume ?? 0;
@@ -104,7 +110,7 @@ export function ensurePlaying() {
   if (!enabled || !store.scene) return;
   const p = store.players![store.scene];
   try {
-    if (p && !p.playing) {
+    if (p && !p.playing && mayStart()) {
       p.volume = PEAK[store.scene];
       p.play();
     }
@@ -119,4 +125,18 @@ export function stop() {
       if (p?.playing) p.pause();
     });
   } catch {}
+}
+
+// Browsers only start audio from a tap, so the web build retries the loop
+// on each one. It checks `paused`: the web player reports `playing` as soon
+// as play() is called, even when the browser refused it.
+if (Platform.OS === 'web' && typeof document !== 'undefined') {
+  const kick = () => {
+    const p = enabled && store.scene ? store.players![store.scene] : undefined;
+    if (p?.paused) {
+      p.volume = PEAK[store.scene!];
+      p.play();
+    }
+  };
+  for (const ev of ['touchend', 'pointerup', 'keydown']) document.addEventListener(ev, kick, true);
 }

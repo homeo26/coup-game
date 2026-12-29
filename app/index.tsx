@@ -7,7 +7,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import PagerView from 'react-native-pager-view';
+import PagerView from '../src/components/Pager';
 import { ChatScreen } from '../src/screens/ChatScreen';
 import { HomeScreen } from '../src/screens/HomeScreen';
 import { LobbyScreen } from '../src/screens/LobbyScreen';

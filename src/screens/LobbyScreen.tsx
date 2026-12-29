@@ -3,7 +3,7 @@
  * start button for the host (2–6 players).
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Share, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
@@ -14,6 +14,7 @@ import { Breathing } from '../components/Breathing';
 import { MessageSheet, SheetMessage } from '../components/MessageSheet';
 import { useRoom } from '../net/RoomContext';
 import { joinLink } from '../net/deeplink';
+import { shareText } from '../share';
 import { useSettings } from '../settings';
 import { t, isRTL } from '../i18n';
 import { MIN_PLAYERS } from '../engine/engine';
@@ -67,9 +68,11 @@ export function LobbyScreen() {
 
   const shareCode = () => {
     haptics.light();
-    Share.share({
-      message: t('shareMessage', { code: room.code, link: joinLink(room.code) }),
-    }).catch(() => {});
+    shareText(t('shareMessage', { code: room.code, link: joinLink(room.code) }))
+      .then((r) => {
+        if (r === 'copied') setNotice({ icon: 'copy-outline', title: t('lobby'), body: t('inviteCopied') });
+      })
+      .catch(() => {});
   };
 
   return (
