@@ -54,10 +54,11 @@ function player(scene: Scene): AudioPlayer | null {
 
 /** Ramp a player's volume, starting or pausing it around the fade. */
 function fade(scene: Scene, to: number) {
+  if (!mayStart()) return; // web: nothing to fade (or download) before the first tap
   const p = player(scene);
   if (!p) return;
   try {
-    if (to > 0 && !p.playing && mayStart()) p.play();
+    if (to > 0 && !p.playing) p.play();
   } catch {}
   const steps = 14;
   const from = p.volume ?? 0;
@@ -127,12 +128,12 @@ export function stop() {
   } catch {}
 }
 
-// Browsers only start audio from a tap, so the web build retries the loop
-// on each one. It checks `paused`: the web player reports `playing` as soon
-// as play() is called, even when the browser refused it.
+// Browsers only start audio from a tap, so the web build creates and starts
+// the loop on one, and retries on each later tap. It checks `paused`: the web
+// player reports `playing` as soon as play() is called, even when refused.
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
   const kick = () => {
-    const p = enabled && store.scene ? store.players![store.scene] : undefined;
+    const p = enabled && store.scene ? player(store.scene) : null;
     if (p?.paused) {
       p.volume = PEAK[store.scene!];
       p.play();
