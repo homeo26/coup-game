@@ -82,9 +82,13 @@
     <noscript>Coup needs JavaScript to run.</noscript>
     <div id="root"><div class="boot"><img src="/coup-game/icons/icon-192.png" alt="Coup" /></div></div>
     <script>
+      // Registered a few seconds after load, so precaching the whole app
+      // doesn't compete with the first screen's images on a slow connection.
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', function () {
-          navigator.serviceWorker.register('/coup-game/sw.js', { scope: '/coup-game/' }).catch(function () {});
+          setTimeout(function () {
+            navigator.serviceWorker.register('/coup-game/sw.js', { scope: '/coup-game/' }).catch(function () {});
+          }, 6000);
         });
       }
     </script>
