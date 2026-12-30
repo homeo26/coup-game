@@ -17,7 +17,7 @@ import { joinLink } from '../net/deeplink';
 import { shareText } from '../share';
 import { useSettings } from '../settings';
 import { t, isRTL } from '../i18n';
-import { MIN_PLAYERS } from '../engine/engine';
+import { GAMES } from '../games';
 import * as haptics from '../haptics';
 import * as sound from '../sound';
 
@@ -40,7 +40,8 @@ export function LobbyScreen() {
 
   if (!room) return null;
   const isHost = room.hostId === myId;
-  const canStart = room.roster.length >= MIN_PLAYERS;
+  const limits = GAMES[room.kind];
+  const canStart = room.roster.length >= limits.minPlayers;
   const rtl = isRTL();
 
   const onStart = async () => {
@@ -82,7 +83,9 @@ export function LobbyScreen() {
         <Pressy scaleTo={0.85} style={styles.iconBtn} onPress={onLeave} hitSlop={8}>
           <Ionicons name="exit-outline" size={20} color={theme.colors.danger} />
         </Pressy>
-        <Text style={styles.title}>{t('lobby')}</Text>
+        <Text style={styles.title}>
+          {room.kind === 'sh' ? `${t('lobby')} · ${t('gameSH')}` : t('lobby')}
+        </Text>
         <View style={{ width: 38 }} />
       </View>
 
@@ -133,7 +136,7 @@ export function LobbyScreen() {
         </Text>
 
         <Text style={[styles.section, rtl && styles.rtlText]}>
-          {t('players')} ({room.roster.length}/6)
+          {t('players')} ({room.roster.length}/{limits.maxPlayers})
         </Text>
         <View style={styles.list}>
           {room.roster.map((p, i) => (
@@ -165,7 +168,11 @@ export function LobbyScreen() {
         <View style={styles.footer}>
           {isHost ? (
             <>
-              {!canStart ? <Text style={styles.waitText}>{t('needTwo')}</Text> : null}
+              {!canStart ? (
+                <Text style={styles.waitText}>
+                  {limits.minPlayers === 2 ? t('needTwo') : t('needPlayers', { n: limits.minPlayers })}
+                </Text>
+              ) : null}
               <Pressy
                 scaleTo={0.96}
                 style={[styles.startBtn, (!canStart || starting) && styles.btnDisabled]}

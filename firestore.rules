@@ -7,14 +7,17 @@ service cloud.firestore {
     // are transient (clients delete them — last leaver + 24h sweep).
     match /coup_rooms/{code} {
       allow read: if true;
+      // Coup seats up to 6, Secret Hitler up to 10 (the client enforces each game's cap).
       allow create: if code.size() == 4
         && request.resource.data.keys().hasAll(['hostId', 'status', 'roster'])
         && request.resource.data.status in ['lobby', 'playing']
+        && request.resource.data.get('kind', 'coup') in ['coup', 'sh']
         && request.resource.data.roster is list
-        && request.resource.data.roster.size() <= 6;
+        && request.resource.data.roster.size() <= 10;
       allow update: if request.resource.data.status in ['lobby', 'playing']
+        && request.resource.data.get('kind', 'coup') in ['coup', 'sh']
         && request.resource.data.roster is list
-        && request.resource.data.roster.size() <= 6
+        && request.resource.data.roster.size() <= 10
         && (request.resource.data.get('gameJson', null) == null
             || request.resource.data.gameJson.size() < 100000);
       allow delete: if true;

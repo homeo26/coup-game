@@ -47,7 +47,7 @@
     "ios": "expo run:ios",
     "web": "EXPO_WEB_BASE_URL=/coup-game expo start --web",
     "build:web": "EXPO_WEB_BASE_URL=/coup-game expo export -p web && node scripts/web-postbuild.js",
-    "test": "tsx src/engine/engine.test.ts",
+    "test": "tsx src/engine/engine.test.ts && tsx src/sh/engine.test.ts && tsx src/sh/ai.test.ts",
     "postinstall": "node scripts/patch-expo-jsi.js",
     "release": "./scripts/release.sh"
   },

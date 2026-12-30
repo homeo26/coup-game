@@ -14,6 +14,8 @@ import { LobbyScreen } from '../src/screens/LobbyScreen';
 import { GameScreen } from '../src/screens/GameScreen';
 import { RulesScreen } from '../src/screens/RulesScreen';
 import { SettingsScreen } from '../src/screens/SettingsScreen';
+import { SHGameScreen } from '../src/sh/SHGameScreen';
+import { isSH } from '../src/games';
 import { TABS_IDLE, TABS_IN_ROOM, TabBar } from '../src/components/TabBar';
 import { useRoom } from '../src/net/RoomContext';
 import { useSettings } from '../src/settings';
@@ -26,7 +28,15 @@ function PlayTab() {
   const stage = !room ? 'home' : room.status === 'lobby' ? 'lobby' : 'game';
   return (
     <Animated.View key={stage} entering={FadeIn.duration(380)} style={{ flex: 1 }}>
-      {stage === 'home' ? <HomeScreen /> : stage === 'lobby' ? <LobbyScreen /> : <GameScreen />}
+      {stage === 'home' ? (
+        <HomeScreen />
+      ) : stage === 'lobby' ? (
+        <LobbyScreen />
+      ) : isSH(room!.game) ? (
+        <SHGameScreen />
+      ) : (
+        <GameScreen />
+      )}
     </Animated.View>
   );
 }
