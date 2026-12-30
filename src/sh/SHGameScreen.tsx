@@ -196,13 +196,18 @@ export function SHGameScreen() {
   const owed = useMemo(() => (s ? awaiting(s) : []), [s]);
   const needsMe = !!(s && me && s.phase !== 'game_over' && owed.includes(me.id));
   const version = s?.version ?? -1;
+  // Identifies the decision on the table: another player's ballot doesn't change it.
+  const decision = s
+    ? [s.phase, s.history.length, s.presidentIdx, s.chancellor, s.power, s.hand.length, s.vetoRefused,
+        s.liberal + s.fascist].join('|')
+    : '';
 
   // Fresh selections for every new decision
   useEffect(() => {
     setSel(null);
     setCard(null);
     setBallot(null);
-  }, [version]);
+  }, [decision]);
 
   // A gentle nudge when the game starts waiting on me
   const needed = useRef(false);
@@ -536,7 +541,7 @@ export function SHGameScreen() {
     <View style={[styles.cardRow, row, { paddingTop: selectable ? 10 : 4 }]}>
       {policies.slice(0, count).map((pol, i) => (
         <Pressy
-          key={`${s.version}-${i}`}
+          key={`${decision}-${i}`}
           scaleTo={0.94}
           disabled={!selectable}
           noDimWhenDisabled

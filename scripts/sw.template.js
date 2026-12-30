@@ -10,10 +10,20 @@ const PRECACHE = '__PRECACHE__';
 const CACHE = 'coup-' + VERSION;
 
 self.addEventListener('install', (event) => {
+  // `reload` skips the HTTP cache, so the copy kept for offline matches this build.
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll(PRECACHE))
+      .then((cache) =>
+        Promise.all(
+          PRECACHE.map((url) =>
+            fetch(new Request(url, { cache: 'reload' })).then((res) => {
+              if (!res.ok) throw new Error(`precache ${url}: ${res.status}`);
+              return cache.put(url, res);
+            }),
+          ),
+        ),
+      )
       .then(() => self.skipWaiting()),
   );
 });
