@@ -56,56 +56,88 @@
           right: calc(50% - 230px) !important;
         }
       }
-      .boot {
-        flex: 1;
+      /* Shown from the first paint until the app has its fonts and has drawn (window.__coupReady). */
+      #boot {
+        position: fixed;
+        inset: 0;
+        z-index: 2147483646;
         display: flex;
+        flex-direction: column;
         align-items: center;
         justify-content: center;
+        gap: 16px;
         background: #12100d;
+        color: #a7adba;
+        font: 600 14px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        text-align: center;
+        padding: 24px;
+        transition: opacity 0.25s ease;
       }
-      .boot img {
+      #boot.gone {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #boot img {
         width: 96px;
         height: 96px;
         border-radius: 22px;
         animation: boot 1.6s ease-in-out infinite;
       }
+      #boot .msg:empty,
+      #boot button[hidden] {
+        display: none;
+      }
+      #boot button {
+        margin-top: 4px;
+        padding: 12px 22px;
+        border: 0;
+        border-radius: 14px;
+        background: #c9ccd4;
+        color: #14161a;
+        font: 700 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      }
       @keyframes boot {
         50% { opacity: 0.45; transform: scale(0.96); }
       }
       @media (prefers-reduced-motion: reduce) {
-        .boot img { animation: none; }
+        #boot img { animation: none; }
       }
-      /* The table is laid out for an upright phone; a phone on its side is too short to play on. */
+      /* The table is laid out for an upright phone; a phone on its side is too short to play on.
+         Set from the device's orientation in script: the viewport also turns "landscape" when
+         an Android keyboard opens. */
       .rotate {
         display: none;
       }
-      @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
-        .rotate {
-          position: fixed;
-          inset: 0;
-          z-index: 2147483647;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          gap: 10px;
-          background: #12100d;
-          color: #eef0f4;
-          font: 600 16px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-          text-align: center;
-        }
-        .rotate svg {
-          width: 44px;
-          height: 44px;
-          margin-bottom: 6px;
-        }
+      .sideways .rotate {
+        position: fixed;
+        inset: 0;
+        z-index: 2147483647;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        background: #12100d;
+        color: #eef0f4;
+        font: 600 16px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        text-align: center;
+      }
+      .sideways .rotate svg {
+        width: 44px;
+        height: 44px;
+        margin-bottom: 6px;
       }
     </style>
   </head>
 
   <body>
     <noscript>Coup needs JavaScript to run.</noscript>
-    <div id="root"><div class="boot"><img src="/coup-game/icons/icon-192.png" alt="Coup" /></div></div>
+    <div id="root"></div>
+    <div id="boot" role="status">
+      <img src="/coup-game/icons/icon-192.png" alt="Coup" />
+      <div class="msg"></div>
+      <button type="button" hidden>Reload / إعادة التحميل</button>
+    </div>
     <div class="rotate" role="alert">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
         <rect x="7" y="2.5" width="10" height="19" rx="2.2" />
@@ -115,15 +147,69 @@
       <div dir="rtl" lang="ar">أدر هاتفك عموديًا لتلعب</div>
     </div>
     <script>
-      // Registered a few seconds after load, so precaching the whole app
-      // doesn't compete with the first screen's images on a slow connection.
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', function () {
-          setTimeout(function () {
-            navigator.serviceWorker.register('/coup-game/sw.js', { scope: '/coup-game/' }).catch(function () {});
-          }, 6000);
+      (function () {
+        var boot = document.getElementById('boot');
+        var msg = boot.querySelector('.msg');
+        var btn = boot.querySelector('button');
+        var ready = false;
+        var say = function (text, offerReload) {
+          if (ready) return;
+          msg.textContent = text;
+          if (offerReload) btn.hidden = false;
+        };
+        // Reload from scratch: drop the offline copy too, in case it is what's broken.
+        btn.onclick = function () {
+          var jobs = [];
+          if ('serviceWorker' in navigator) {
+            jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) {
+              return Promise.all(rs.map(function (r) { return r.unregister(); }));
+            }));
+          }
+          if (window.caches) {
+            jobs.push(caches.keys().then(function (ks) {
+              return Promise.all(ks.map(function (k) { return caches.delete(k); }));
+            }));
+          }
+          Promise.all(jobs).catch(function () {}).then(function () { location.reload(); });
+        };
+        setTimeout(function () { say('Slow connection, still loading… · الاتصال بطيء، جارٍ التحميل…'); }, 12000);
+        setTimeout(function () { say('Still loading… · ما زال يُحمَّل…', true); }, 40000);
+        window.__coupBootFail = function (what) {
+          say("Coup couldn't start (" + what + '). · تعذّر تشغيل اللعبة.', true);
+        };
+        window.addEventListener('error', function (e) {
+          if (!ready && e.message) window.__coupBootFail(e.message);
         });
-      }
+
+        // The app calls this once it has drawn its first screen.
+        window.__coupReady = function () {
+          if (ready) return;
+          ready = true;
+          boot.classList.add('gone');
+          setTimeout(function () { boot.remove(); }, 400);
+          // Precache for offline play only once the first screen is up, so it never
+          // competes with it on a slow connection.
+          if ('serviceWorker' in navigator) {
+            setTimeout(function () {
+              navigator.serviceWorker.register('/coup-game/sw.js', { scope: '/coup-game/' }).catch(function () {});
+            }, 8000);
+          }
+        };
+
+        var root = document.documentElement;
+        var sideways = function () {
+          var o = screen.orientation && screen.orientation.type;
+          var landscape = o ? o.indexOf('landscape') === 0 : Math.abs(window.orientation || 0) === 90;
+          var phone = Math.min(screen.width, screen.height) < 500 && matchMedia('(pointer: coarse)').matches;
+          root.classList.toggle('sideways', landscape && phone);
+        };
+        sideways();
+        if (screen.orientation && screen.orientation.addEventListener) {
+          screen.orientation.addEventListener('change', sideways);
+        }
+        window.addEventListener('orientationchange', sideways);
+        window.addEventListener('resize', sideways);
+      })();
     </script>
   </body>
 </html>

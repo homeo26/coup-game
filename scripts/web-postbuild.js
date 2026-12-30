@@ -6,6 +6,7 @@
  *      the app instead of Pages' 404 page; the router then reads the path.
  *   2. sw.js — a service worker that precaches the app, so it installs to
  *      the home screen and offline games against bots work with no signal.
+ *   3. index.html reports a bundle that fails to download to the boot screen.
  *
  * Google font files the app never loads are left out of the precache.
  */
@@ -22,9 +23,6 @@ if (!fs.existsSync(path.join(DIST, 'index.html'))) {
   process.exit(1);
 }
 
-fs.copyFileSync(path.join(DIST, 'index.html'), path.join(DIST, '404.html'));
-fs.writeFileSync(path.join(DIST, '.nojekyll'), '');
-
 // Fonts the root layout actually loads, e.g. Cairo_700Bold.
 const layout = fs.readFileSync(path.join(ROOT, 'app', '_layout.tsx'), 'utf8');
 const usedFonts = new Set(layout.match(/\b(?:Cairo|Poppins)_\w+/g) || []);
@@ -39,6 +37,17 @@ const walk = (dir) =>
     const p = path.join(dir, e.name);
     return e.isDirectory() ? walk(p) : [p];
   });
+
+// index.html: tell the boot screen when the bundle itself fails to download.
+// (Fonts are not preloaded: on a slow connection they would hold the bundle back.)
+const indexPath = path.join(DIST, 'index.html');
+let html = fs.readFileSync(indexPath, 'utf8');
+html = html.replace(/<script src="([^"]+\.js)" defer><\/script>/, '<script src="$1" defer onerror="__coupBootFail(\'download\')"></script>');
+if (!html.includes('onerror="__coupBootFail')) throw new Error('bundle script tag not found in index.html');
+fs.writeFileSync(indexPath, html);
+
+fs.copyFileSync(indexPath, path.join(DIST, '404.html'));
+fs.writeFileSync(path.join(DIST, '.nojekyll'), '');
 
 const SKIP = new Set(['404.html', 'sw.js', 'metadata.json', '.nojekyll', 'icons/icon-512.png', 'icons/maskable-512.png']);
 const files = walk(DIST)
@@ -61,4 +70,6 @@ fs.writeFileSync(
 );
 
 const bytes = files.reduce((n, rel) => n + fs.statSync(path.join(DIST, rel)).size, 0);
-console.log(`web-postbuild: 404.html, sw.js v${version} (${urls.length} files, ${(bytes / 1048576).toFixed(1)} MB precached)`);
+console.log(
+  `web-postbuild: 404.html, sw.js v${version} (${urls.length} files, ${(bytes / 1048576).toFixed(1)} MB precached)`,
+);
