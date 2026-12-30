@@ -49,6 +49,8 @@ export const dict = {
   offline: { en: 'No connection — check your internet and try again', ar: 'لا يوجد اتصال — تحقق من الإنترنت وحاول مجدداً' },
 
   // Offline vs bots
+  gameCoup: { en: 'Coup', ar: 'كوب' },
+  gameSH: { en: 'Secret Hitler', ar: 'هتلر السري' },
   offlineMode: { en: 'Play offline', ar: 'اللعب دون اتصال' },
   botCount: { en: 'Opponents', ar: 'عدد الخصوم' },
   playVsBots: { en: 'Play vs bots', ar: 'العب ضد الروبوتات' },
@@ -74,6 +76,26 @@ export const dict = {
   personaGrudgeLine: {
     en: 'Forgets nothing — whoever hits her gets it back twice.',
     ar: 'لا تنسى شيئاً — من يضربها يردّ له الضربة مضاعفة.',
+  },
+  personaTalkerName: { en: 'Yara', ar: 'يارا' },
+  personaTalkerLine: {
+    en: 'Talks a lot, says little, and votes with the room.',
+    ar: 'تتكلم كثيرًا ولا تقول شيئًا، وتصوّت مع الأغلبية.',
+  },
+  personaJudgeName: { en: 'Omar', ar: 'عمر' },
+  personaJudgeLine: {
+    en: 'Remembers every vote and holds it against you.',
+    ar: 'يتذكر كل تصويت ويحاسبك عليه.',
+  },
+  personaGamblerName: { en: 'Karim', ar: 'كريم' },
+  personaGamblerLine: {
+    en: 'Says Ja! to almost anything, just to see what happens.',
+    ar: 'يقول نعم لأي شيء تقريبًا، فقط ليرى ما سيحدث.',
+  },
+  personaLoyalName: { en: 'Dana', ar: 'دانة' },
+  personaLoyalLine: {
+    en: 'Picks a side early and sticks with it.',
+    ar: 'تختار جانبًا مبكرًا وتلتزم به.',
   },
   personaQuietName: { en: 'Sami', ar: 'سامي' },
   personaQuietLine: {
@@ -107,6 +129,7 @@ export const dict = {
   },
   logTimeout: { en: 'Time ran out', ar: 'انتهى الوقت' },
   needTwo: { en: 'Waiting for at least 2 players…', ar: 'بانتظار لاعبَين على الأقل…' },
+  needPlayers: { en: 'Waiting for at least {n} players…', ar: 'بانتظار {n} لاعبين على الأقل…' },
   waitingHost: { en: 'Waiting for the host to start…', ar: 'بانتظار المضيف ليبدأ…' },
   leave: { en: 'Leave', ar: 'مغادرة' },
   leaveGameTitle: { en: 'Leave the game?', ar: 'مغادرة اللعبة؟' },

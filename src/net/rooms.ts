@@ -29,8 +29,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { db } from '../firebase';
-import { apply, newGame, MAX_PLAYERS } from '../engine/engine';
-import { GameState, Move } from '../engine/types';
+import { AnyGame, AnyMove, GAMES, GameKind } from '../games';
 
 export interface RoomPlayer {
   id: string;
@@ -55,13 +54,15 @@ export const CHAT_CAP = 40;
 
 export interface Room {
   code: string;
+  /** Which game the room plays; rooms from before Secret Hitler are Coup. */
+  kind: GameKind;
   hostId: string;
   status: 'lobby' | 'playing';
   roster: RoomPlayer[];
   chat: ChatMsg[];
   /** Seconds per decision chosen by the host in the lobby (0 = off). */
   timerSec: number;
-  game: GameState | null;
+  game: AnyGame | null;
 }
 
 const IDENTITY_KEY = 'coup.installId.v1';
@@ -100,12 +101,13 @@ function roomRef(code: string) {
 function parseRoom(code: string, data: Record<string, unknown>): Room {
   return {
     code,
+    kind: (data.kind as GameKind) ?? 'coup',
     hostId: data.hostId as string,
     status: data.status as Room['status'],
     roster: (data.roster as RoomPlayer[]) ?? [],
     chat: (data.chat as ChatMsg[]) ?? [],
     timerSec: (data.timerSec as number) ?? 0,
-    game: data.gameJson ? (JSON.parse(data.gameJson as string) as GameState) : null,
+    game: data.gameJson ? (JSON.parse(data.gameJson as string) as AnyGame) : null,
   };
 }
 
@@ -116,7 +118,7 @@ function randomCode(): string {
 }
 
 /** Create a room and become its host. Returns the room code. */
-export async function createRoom(name: string, avatar?: string): Promise<string> {
+export async function createRoom(name: string, avatar?: string, kind: GameKind = 'coup'): Promise<string> {
   const id = await getInstallId();
   sweepStaleRooms(); // opportunistic GC, fire and forget
   for (let attempt = 0; attempt < 8; attempt++) {
@@ -129,6 +131,7 @@ export async function createRoom(name: string, avatar?: string): Promise<string>
       Date.now() - ((existing.data()?.createdAtMs as number) ?? 0) > 24 * 3600 * 1000;
     if (existing.exists() && !stale) continue;
     await setDoc(ref, {
+      kind,
       hostId: id,
       status: 'lobby',
       roster: [{ id, name, ...(avatar ? { avatar } : {}) }],
@@ -170,7 +173,7 @@ export async function joinRoom(code: string, name: string, avatar?: string): Pro
       tx.update(roomRef(code), { roster, updatedAt: serverTimestamp() });
       return;
     }
-    if (room.roster.length >= MAX_PLAYERS) throw new Error('roomFull');
+    if (room.roster.length >= GAMES[room.kind].maxPlayers) throw new Error('roomFull');
     tx.update(roomRef(code), {
       roster: [...room.roster, { id, name, ...(avatar ? { avatar } : {}) }],
       updatedAt: serverTimestamp(),
@@ -200,7 +203,7 @@ export async function startGame(code: string): Promise<void> {
     const room = parseRoom(code, snap.data()!);
     if (room.hostId !== id) throw new Error('not host');
     if (room.status !== 'lobby') return;
-    const game = newGame(room.roster, undefined, room.timerSec);
+    const game = GAMES[room.kind].newGame(room.roster, room.timerSec);
     tx.update(roomRef(code), {
       status: 'playing',
       gameJson: JSON.stringify(game),
@@ -210,7 +213,7 @@ export async function startGame(code: string): Promise<void> {
 }
 
 /** Apply an engine move transactionally. Resolves the engine error, if any. */
-export async function commitMove(code: string, move: Move): Promise<string | null> {
+export async function commitMove(code: string, move: AnyMove): Promise<string | null> {
   const id = await getInstallId();
   let engineError: string | null = null;
   await runTransaction(db, async (tx) => {
@@ -219,7 +222,7 @@ export async function commitMove(code: string, move: Move): Promise<string | nul
     if (!snap.exists()) throw new Error('roomNotFound');
     const room = parseRoom(code, snap.data()!);
     if (!room.game) throw new Error('not playing');
-    const result = apply(room.game, id, move);
+    const result = GAMES[room.kind].apply(room.game, id, move);
     if (result.error) {
       engineError = result.error;
       return; // leave the doc untouched
@@ -263,7 +266,7 @@ export async function leaveRoom(code: string): Promise<void> {
       }
       let gameJson: string | null = null;
       if (room.game && room.game.phase !== 'game_over') {
-        const result = apply(room.game, id, { type: 'forfeit' });
+        const result = GAMES[room.kind].apply(room.game, id, { type: 'forfeit' });
         if (!result.error) gameJson = JSON.stringify(result.state);
       }
       tx.update(roomRef(code), {
@@ -322,7 +325,7 @@ export async function playAgain(code: string): Promise<void> {
     if (room.hostId !== id) throw new Error('not host');
     if (!room.game || room.game.phase !== 'game_over') return;
     // Keep only players who were in the previous game
-    const game = newGame(room.roster, undefined, room.timerSec);
+    const game = GAMES[room.kind].newGame(room.roster, room.timerSec);
     tx.update(roomRef(code), {
       gameJson: JSON.stringify(game),
       left: [],

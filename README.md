@@ -8,6 +8,10 @@ Arabic + English. A felt card table with animal avatars, illustrated
 cyborg cards, a neon home screen lit by the five characters' colours, and
 voiced characters that announce their own actions.
 
+**Also plays Secret Hitler** (5–10 players): pick it on the Home screen,
+then create a room or play offline against 4–9 bots. See
+[Secret Hitler](#secret-hitler) below.
+
 **Play in the browser:** [homeo26.github.io/coup-game](https://homeo26.github.io/coup-game/)
 — the same app as a mobile web app. Open it on any phone, add it to the
 home screen, and it runs full screen like the native build; games against
@@ -97,6 +101,32 @@ coins, and a card fan; your own two cards face up in front of you. Dead
 cards collect in solitaire-style piles per character, cards are dealt
 from the Court with an animation, the active seat's ring breathes, and
 each character announces its action in its own voice.
+
+## Secret Hitler
+
+The second game shares the app's rooms, chat, timer and offline mode.
+Home and Rules have a Coup / Secret Hitler switch, and a room records
+which game it plays (`kind` on the Firestore doc).
+
+- `src/sh/engine.ts`: a pure reducer like the Coup engine. Roles by
+  player count, elections and term limits, the election tracker and
+  chaos policy, the President / Chancellor legislative session, veto at
+  five fascist policies, and the powers by player count (investigate,
+  special election, policy peek, execution). `src/sh/engine.test.ts`
+  covers every rule and fuzzes 3000 random games.
+- `src/sh/ai.ts`: bots that only use what their seat may know (own
+  role, known teammates, own investigations, the public record).
+  `src/sh/ai.test.ts` plays 2400 all-bot games, checks no bot reads
+  hidden information, and prints the win rates (liberals win about
+  half).
+- `src/sh/SHGameScreen.tsx` and `src/sh/components/`: the table (both
+  policy tracks, seats, ballots, policy cards, powers, role card,
+  game-over roster). `src/sh/SHRules.tsx` holds the rules, and
+  `src/sh/i18n.ts` the English and Arabic strings.
+- `src/games.ts` routes room creation, moves and replays to the right
+  engine.
+
+House rule: if Hitler leaves an online game, the liberals win.
 
 ## The rules engine
 
@@ -188,7 +218,7 @@ Produces in `release-out/`:
 The game has its **own Firebase project** (`coup-game-rooms`) — fully
 separate from the Lawazem apps. Rules live in this repo's
 `firestore.rules` (public read/write with structure + size validation,
-6-player cap) and deploy with:
+10-player cap; each game enforces its own cap in the client) and deploy with:
 
 ```bash
 firebase deploy --only firestore:rules
@@ -202,6 +232,12 @@ CC0 — public domain). Music: "The Old Tower Inn" by Alexandr Zhelanov
 ([opengameart.org](https://opengameart.org/content/medieval-the-old-tower-inn), CC0) on the
 menus, and "Backup Plan" by Zane Little Music
 ([opengameart.org](https://opengameart.org/content/backup-plan), CC0) at the table.
+
+Secret Hitler is designed by Max Temkin, Mike Boxleiter and Tommy
+Maranges (Goat, Wolf & Cabbage) and released under
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+([secrethitler.com](https://www.secrethitler.com)). This adaptation is
+unofficial and non-commercial; its rules text and art are our own.
 
 ## License
 

@@ -12,9 +12,10 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { GameState, Move } from '../engine/types';
-import { apply, newGame } from '../engine/engine';
+import { GameState } from '../engine/types';
 import { decideBot } from '../ai';
+import { AnyGame, AnyMove, GAMES, GameKind, isSH, kindOfGame } from '../games';
+import { decideSHBot } from '../sh/ai';
 import { t } from '../i18n';
 import {
   ChatMsg,
@@ -45,12 +46,12 @@ interface RoomState {
   isLocal: boolean;
   /** True while restoring a previous session or joining. */
   busy: boolean;
-  create: (name: string) => Promise<void>;
+  create: (name: string, kind?: GameKind) => Promise<void>;
   join: (code: string, name: string) => Promise<void>;
   /** Start an offline game against `bots` AI opponents. */
-  playLocal: (name: string, bots: number) => void;
+  playLocal: (name: string, bots: number, kind?: GameKind) => void;
   start: () => Promise<void>;
-  move: (m: Move) => Promise<string | null>;
+  move: (m: AnyMove) => Promise<string | null>;
   sendChat: (msg: Omit<ChatMsg, 'u' | 'ts'>) => Promise<void>;
   /** Host: per-decision timer for the next game (0 / 30 / 60 seconds). */
   setTimer: (timerSec: number) => Promise<void>;
@@ -84,7 +85,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
   const [code, setCode] = useState<string | null>(null);
   const [room, setRoom] = useState<Room | null>(null);
   const [busy, setBusy] = useState(true);
-  const [localGame, setLocalGame] = useState<GameState | null>(null);
+  const [localGame, setLocalGame] = useState<AnyGame | null>(null);
   const [localChat, setLocalChat] = useState<ChatMsg[]>([]);
   const unsubRef = useRef<(() => void) | null>(null);
   const botTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -132,21 +133,34 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
   // move act, with a small delay so the table reads naturally.
   useEffect(() => {
     if (!localGame || !myId || localGame.phase === 'game_over') return;
+    const decide = (g: AnyGame, id: string): AnyMove | null =>
+      isSH(g) ? decideSHBot(g, id) : decideBot(g as GameState, id);
     const botId = localGame.players
       .map((p) => p.id)
-      .find((id) => id !== myId && decideBot(localGame, id) !== null);
+      .find((id) => id !== myId && decide(localGame, id) !== null);
     if (!botId) return;
-    // Humans don't move instantly: quick for passes, slower when the
-    // bot is "thinking" about its own turn.
-    const isBotTurn = localGame.players[localGame.turn]?.id === botId && localGame.phase === 'action';
-    const delay = isBotTurn ? 3200 + Math.random() * 2800 : 1600 + Math.random() * 1600;
+    // Humans don't move instantly: quick for passes and ballots, slower
+    // when the bot is "thinking" about its own turn.
+    let delay: number;
+    if (isSH(localGame)) {
+      delay =
+        localGame.phase === 'vote'
+          ? 450 + Math.random() * 700
+          : localGame.phase === 'nominate' || localGame.phase === 'power'
+            ? 2400 + Math.random() * 1800
+            : 1500 + Math.random() * 1200;
+    } else {
+      const isBotTurn =
+        localGame.players[localGame.turn]?.id === botId && localGame.phase === 'action';
+      delay = isBotTurn ? 3200 + Math.random() * 2800 : 1600 + Math.random() * 1600;
+    }
     botTimer.current = setTimeout(() => {
       setLocalGame((g) => {
         if (!g || g.phase === 'game_over') return g;
-        const m = decideBot(g, botId);
+        const m = decide(g, botId);
         if (!m) return { ...g }; // retrigger — another bot may owe a move
-        const r = apply(g, botId, m);
-        if (!r.error && Math.random() < 0.2) {
+        const r = GAMES[kindOfGame(g)].apply(g, botId, m);
+        if (!r.error && !isSH(g) && Math.random() < 0.2) {
           // Bots have feelings too — an occasional emote after acting.
           const bot = g.players.find((p) => p.id === botId);
           if (bot) {
@@ -174,9 +188,10 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
   }, [localGame, myId]);
 
   const playLocal = useCallback(
-    (name: string, bots: number) => {
+    (name: string, bots: number, kind: GameKind = 'coup') => {
       if (!myId) return;
-      const n = Math.max(1, Math.min(5, bots));
+      const def = GAMES[kind];
+      const n = Math.max(def.minBots, Math.min(def.maxBots, bots));
       const roster = [
         { id: myId, name, avatar: getSettings().avatar },
         ...PERSONAS.slice(0, n).map((persona) => ({
@@ -187,7 +202,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       ];
       detach();
       setLocalChat([]);
-      setLocalGame(newGame(roster, undefined, getSettings().turnTimer));
+      setLocalGame(def.newGame(roster, getSettings().turnTimer));
     },
     [myId, detach],
   );
@@ -195,10 +210,10 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
   /* ----- shared API (routes to local or Firestore) ----- */
 
   const create = useCallback(
-    async (name: string) => {
+    async (name: string, kind: GameKind = 'coup') => {
       setBusy(true);
       try {
-        const newCode = await createRoom(name, getSettings().avatar);
+        const newCode = await createRoom(name, getSettings().avatar, kind);
         attach(newCode);
       } finally {
         setBusy(false);
@@ -225,9 +240,9 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
   }, [code]);
 
   const move = useCallback(
-    async (m: Move) => {
+    async (m: AnyMove) => {
       if (localGame && myId) {
-        const r = apply(localGame, myId, m);
+        const r = GAMES[kindOfGame(localGame)].apply(localGame, myId, m);
         if (!r.error) setLocalGame(r.state);
         return r.error ?? null;
       }
@@ -270,7 +285,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
   const again = useCallback(async () => {
     if (localGame && myId) {
       const roster = localGame.players.map((p) => ({ id: p.id, name: p.name }));
-      setLocalGame(newGame(roster, undefined, localGame.timerSec));
+      setLocalGame(GAMES[kindOfGame(localGame)].newGame(roster, localGame.timerSec));
       return;
     }
     if (code) await playAgain(code);
@@ -281,6 +296,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     if (localGame && myId) {
       return {
         code: LOCAL_CODE,
+        kind: kindOfGame(localGame),
         hostId: myId,
         status: 'playing' as const,
         roster: localGame.players.map((p) => ({

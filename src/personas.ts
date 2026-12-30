@@ -59,6 +59,35 @@ export const PERSONAS: Persona[] = [
     avatar: 'owl',
     trait: 'suspicion',
   },
+  // Secret Hitler seats up to ten, so its tables can call on four more.
+  {
+    id: 'bot-6',
+    nameKey: 'personaTalkerName',
+    dossierKey: 'personaTalkerLine',
+    avatar: 'giraffe',
+    trait: 'bluffiness',
+  },
+  {
+    id: 'bot-7',
+    nameKey: 'personaJudgeName',
+    dossierKey: 'personaJudgeLine',
+    avatar: 'gorilla',
+    trait: 'suspicion',
+  },
+  {
+    id: 'bot-8',
+    nameKey: 'personaGamblerName',
+    dossierKey: 'personaGamblerLine',
+    avatar: 'pig',
+    trait: 'aggression',
+  },
+  {
+    id: 'bot-9',
+    nameKey: 'personaLoyalName',
+    dossierKey: 'personaLoyalLine',
+    avatar: 'rabbit',
+    trait: 'grudge',
+  },
 ];
 
 export function personaFor(id: string): Persona | undefined {

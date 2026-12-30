@@ -41,6 +41,7 @@ import { MessageSheet, SheetMessage } from '../components/MessageSheet';
 import { useSettings } from '../settings';
 import { useRoom } from '../net/RoomContext';
 import { consumePendingJoin, onPendingJoin, parseJoinCode } from '../net/deeplink';
+import { GameKind } from '../games';
 import { PERSONAS } from '../personas';
 import { t, TKey, isRTL } from '../i18n';
 import * as haptics from '../haptics';
@@ -56,7 +57,12 @@ type Panel = 'join' | 'offline' | null;
 const JOIN_PANEL_H = 132;
 const ROSTER_ROW_H = 31;
 /** Offline panel: title + one row per opponent + the counter and the button. */
-const offlinePanelH = (bots: number) => 128 + bots * ROSTER_ROW_H;
+const offlinePanelH = (bots: number, kind: GameKind = 'coup') =>
+  128 + bots * ROSTER_ROW_H + (kind === 'sh' ? 26 : 0);
+
+/** The game picked on Home survives the screen unmounting during a game. */
+let lastKind: GameKind = 'coup';
+const SH_BOT_CHOICES = [4, 5, 6, 7, 8, 9];
 
 export function HomeScreen() {
   const theme = useTheme();
@@ -65,7 +71,15 @@ export function HomeScreen() {
   const { create, join, playLocal, busy } = useRoom();
   const [name, setName] = useState<string | null>(null);
   const [codeInput, setCodeInput] = useState('');
-  const [botCount, setBotCount] = useState(2);
+  const [coupBots, setCoupBots] = useState(2);
+  const [shBots, setShBots] = useState(6);
+  const [kind, setKindState] = useState<GameKind>(lastKind);
+  const setKind = (k: GameKind) => {
+    lastKind = k;
+    setKindState(k);
+  };
+  const botCount = kind === 'sh' ? shBots : coupBots;
+  const setBotCount = kind === 'sh' ? setShBots : setCoupBots;
   const scrollRef = useRef<ScrollView>(null);
   const [panel, setPanel] = useState<Panel>(null);
   const [avatarOpen, setAvatarOpen] = useState(false);
@@ -121,7 +135,7 @@ export function HomeScreen() {
     try {
       haptics.medium();
       sound.play('tap');
-      await create(effectiveName);
+      await create(effectiveName, kind);
     } catch (e) {
       fail(e);
     } finally {
@@ -156,7 +170,7 @@ export function HomeScreen() {
     remember();
     haptics.medium();
     sound.play('tap');
-    playLocal(effectiveName, botCount);
+    playLocal(effectiveName, botCount, kind);
   };
 
   /* ----- shared links: coupgame://join/ABCD or the hosted page ----- */
@@ -218,13 +232,13 @@ export function HomeScreen() {
   useEffect(() => {
     if (panel === 'offline') {
       const t = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 220);
-      boxH.value = withTiming(offlinePanelH(botCount), {
+      boxH.value = withTiming(offlinePanelH(botCount, kind), {
         duration: 200,
         easing: Easing.out(Easing.cubic),
       });
       return () => clearTimeout(t);
     }
-  }, [botCount, panel, boxH]);
+  }, [botCount, kind, panel, boxH]);
 
   /** Slide the panel slot to `next`, or close it. */
   const animatePanel = (next: Panel) => {
@@ -235,7 +249,10 @@ export function HomeScreen() {
       indicatorShown.value = withTiming(1, { duration: 140 });
       slide.value = withTiming(to, ease);
       shown.value = withTiming(1, { duration: 200, easing: Easing.out(Easing.quad) });
-      boxH.value = withTiming(next === 'offline' ? offlinePanelH(botCount) : JOIN_PANEL_H, ease);
+      boxH.value = withTiming(
+        next === 'offline' ? offlinePanelH(botCount, kind) : JOIN_PANEL_H,
+        ease,
+      );
     } else {
       indicatorShown.value = withTiming(0, { duration: 140 });
       shown.value = withTiming(0, { duration: 180, easing: Easing.in(Easing.quad) });
@@ -309,6 +326,35 @@ export function HomeScreen() {
               maxLength={16}
               returnKeyType="done"
             />
+          </Animated.View>
+
+          {/* ---------- which game Create and Play offline start ---------- */}
+          <Animated.View
+            entering={FadeInDown.duration(400).delay(110)}
+            style={[styles.gameSwitch, rtl && styles.rowReverse]}
+          >
+            {(['coup', 'sh'] as GameKind[]).map((k) => (
+              <Pressy
+                key={k}
+                scaleTo={0.96}
+                style={[styles.gameOpt, kind === k && styles.gameOptSel]}
+                onPress={() => {
+                  if (kind === k) return;
+                  haptics.selection();
+                  sound.play('select');
+                  setKind(k);
+                }}
+              >
+                <Ionicons
+                  name={k === 'coup' ? 'albums-outline' : 'skull-outline'}
+                  size={16}
+                  color={kind === k ? theme.colors.goldLight : theme.colors.inkSoft}
+                />
+                <Text style={[styles.gameOptText, kind === k && styles.gameOptTextSel]}>
+                  {t(k === 'coup' ? 'gameCoup' : 'gameSH')}
+                </Text>
+              </Pressy>
+            ))}
           </Animated.View>
 
           {/* ---------- primary action ---------- */}
@@ -416,14 +462,30 @@ export function HomeScreen() {
                   </Animated.View>
                 ))}
               </View>
-              <View style={[styles.botRow, rtl && styles.rowReverse]}>
+              <View
+                style={[
+                  styles.botRow,
+                  kind === 'sh' && styles.botRowStacked,
+                  rtl && kind !== 'sh' && styles.rowReverse,
+                ]}
+              >
                 <Text style={[styles.botLabel, rtl && styles.rtlText]}>{t('botCount')}</Text>
-                <View style={[styles.botChips, rtl && styles.rowReverse]}>
-                  {[1, 2, 3, 4, 5].map((n) => (
+                <View
+                  style={[
+                    styles.botChips,
+                    kind === 'sh' && styles.botChipsWide,
+                    rtl && styles.rowReverse,
+                  ]}
+                >
+                  {(kind === 'sh' ? SH_BOT_CHOICES : [1, 2, 3, 4, 5]).map((n) => (
                     <Pressy
                       key={n}
                       scaleTo={0.9}
-                      style={[styles.botChip, botCount === n && styles.botChipSel]}
+                      style={[
+                        styles.botChip,
+                        kind === 'sh' && styles.botChipSmall,
+                        botCount === n && styles.botChipSel,
+                      ]}
                       onPress={() => {
                         haptics.selection();
                         sound.play('select');
@@ -647,6 +709,25 @@ const makeStyles = (theme: Theme) =>
     botRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     botLabel: { fontSize: 13, fontFamily: font('semibold'), color: theme.colors.inkSoft },
     botChips: { flexDirection: 'row', gap: 6 },
+    botRowStacked: { flexDirection: 'column', alignItems: 'stretch', gap: 8 },
+    botChipsWide: { justifyContent: 'space-between', gap: 4 },
+    botChipSmall: { width: 34, height: 34, borderRadius: 17 },
+    gameSwitch: { flexDirection: 'row', gap: 10, marginBottom: 12 },
+    gameOpt: {
+      flex: 1,
+      height: 42,
+      borderRadius: theme.radius.md,
+      borderWidth: 1.5,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surface,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+    },
+    gameOptSel: { borderColor: theme.colors.gold, backgroundColor: theme.colors.surfaceHover },
+    gameOptText: { fontSize: 13.5, fontFamily: font('bold'), color: theme.colors.inkSoft },
+    gameOptTextSel: { color: theme.colors.goldLight },
     botChip: {
       width: 38,
       height: 38,
