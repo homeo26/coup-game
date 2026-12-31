@@ -1,8 +1,9 @@
 /**
- * Background music — two scenes that cross-fade:
- *   menu  "The Old Tower Inn" by Alexandr Zhelanov (opengameart, CC0)
- *   table "Backup Plan" by Zane Little Music (opengameart, CC0) — the
- *         driving heist track that plays while a game is in progress
+ * Background music — three cues on one theme (scripts/music/), cross-fading:
+ *   menu  "Court at Night"       ney, harp and strings over a drone
+ *   table "The Claim"            the Coup table: darbuka, pizzicato ostinato, cello and violins
+ *   sh    "Chamber of Whispers"  the Secret Hitler table: the theme in D minor as a march
+ * All three share one leitmotif in D Hijaz (a fifth up, then the Hijaz tetrachord back down).
  *
  * Players live on a global so a module re-evaluation (Fast Refresh, or a
  * double import) can't leave a second loop playing underneath.
@@ -11,13 +12,14 @@ import { Platform } from 'react-native';
 import { AudioPlayer, createAudioPlayer } from 'expo-audio';
 import { ensureAudioMode } from './sound';
 
-export type Scene = 'menu' | 'table';
+export type Scene = 'menu' | 'table' | 'sh';
 
 const SOURCES: Record<Scene, number> = {
-  menu: require('../assets/sounds/music-loop.m4a'),
-  table: require('../assets/sounds/music-game.m4a'),
+  menu: require('../assets/sounds/music-menu.m4a'),
+  table: require('../assets/sounds/music-table.m4a'),
+  sh: require('../assets/sounds/music-sh.m4a'),
 };
-const PEAK: Record<Scene, number> = { menu: 0.5, table: 0.42 };
+const PEAK: Record<Scene, number> = { menu: 0.5, table: 0.42, sh: 0.42 };
 const FADE_MS = 700;
 
 interface Store {
