@@ -1,7 +1,8 @@
 /**
  * Sound effects — every call checks the user's sound setting first, so a
  * single toggle silences the whole table. Audio: Kenney "Casino Audio" +
- * "Interface Sounds" packs (CC0), converted to m4a for iOS + Android.
+ * "Interface Sounds" packs (CC0), converted to m4a for iOS + Android. Character
+ * voices: scripts/voices/ (Chatterbox, see the README credits).
  *
  * Uses expo-audio's imperative API (Web Audio on the web build, see
  * audio.web.ts): one AudioPlayer per effect, created lazily on first play
@@ -59,7 +60,7 @@ const SOURCES = {
   voiceContessaGloat: require('../assets/sounds/roles/contessa-gloat.m4a'),
   voiceContessaCaught: require('../assets/sounds/roles/contessa-caught.m4a'),
   voiceContessaBlocked: require('../assets/sounds/roles/contessa-blocked.m4a'),
-  // the same cast in Arabic (scripts/gen-voices.sh, Arabic pass)
+  // the same cast in Arabic (scripts/voices/generate.py)
   voiceDukeAr: require('../assets/sounds/roles/duke-ar.m4a'),
   voiceAssassinAr: require('../assets/sounds/roles/assassin-ar.m4a'),
   voiceCaptainAr: require('../assets/sounds/roles/captain-ar.m4a'),

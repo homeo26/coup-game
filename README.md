@@ -239,6 +239,15 @@ Maranges (Goat, Wolf & Cabbage) and released under
 ([secrethitler.com](https://www.secrethitler.com)). This adaptation is
 unofficial and non-commercial; its rules text and art are our own.
 
+Character voices: generated with [Chatterbox](https://github.com/resemble-ai/chatterbox)
+(Resemble AI, MIT), each character cloned from one reference speaker in
+[LibriTTS-R](https://www.openslr.org/141/) (CC BY 4.0), Google
+[FLEURS](https://huggingface.co/datasets/google/fleurs) (CC BY 4.0) or the
+[Arabic Speech Corpus](https://huggingface.co/datasets/MBZUAI/ArVoice) via ArVoice
+(CC BY 4.0). `scripts/voices/run.sh` regenerates them: several takes per line,
+and the take Whisper hears most accurately (then the most natural one, by
+UTMOS) is kept.
+
 ## License
 
 Private. Coup game design by Rikki Tahta / Indie Boards & Cards — this
