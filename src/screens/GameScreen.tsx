@@ -3224,7 +3224,10 @@ const makeStyles = (theme: Theme) =>
       gap: 8,
     },
     winCard: {
-      alignSelf: 'stretch',
+      // phone width at most in a wide column (split view), as Secret Hitler's cards
+      alignSelf: 'center',
+      width: '100%',
+      maxWidth: 420,
       backgroundColor: theme.colors.surface,
       borderRadius: theme.radius.xl,
       borderWidth: 1,
@@ -3281,6 +3284,9 @@ const makeStyles = (theme: Theme) =>
       padding: 24,
     },
     logModal: {
+      alignSelf: 'center',
+      width: '100%',
+      maxWidth: 420,
       maxHeight: '70%',
       backgroundColor: theme.colors.surface,
       borderRadius: theme.radius.lg,
