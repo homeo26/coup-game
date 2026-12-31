@@ -56,6 +56,18 @@
           right: calc(50% - 230px) !important;
         }
       }
+      /* Split view (wide landscape, class and sizes set by the app): #root spans the window, and
+         modals, which all belong to the Play tab, sit over the game column. */
+      html.split #root {
+        max-width: none;
+        margin: 0;
+        box-shadow: none;
+      }
+      html.split body > div:not(#root) [aria-modal='true'] {
+        left: var(--play-left) !important;
+        right: auto !important;
+        width: var(--play-width) !important;
+      }
       /* Shown from the first paint until the app has its fonts and has drawn (window.__coupReady). */
       #boot {
         position: fixed;
