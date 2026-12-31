@@ -1,0 +1,17 @@
+{
+  "caption": {
+    "menu": "lush cinematic Middle Eastern orchestral ambient, warm string section with rich reverb, night in a royal court, breathy ney flute melody in Hijaz, orchestral harp, oud, warm low strings drone, soft frame drum, mysterious and calm, game menu music, instrumental, high quality studio recording",
+    "table": "cinematic Middle Eastern orchestral game soundtrack, court intrigue and tension, darbuka and frame drums, pizzicato string ostinato, solo cello and violins playing a Hijaz melody, qanun, low brass stabs, timpani, instrumental, high quality studio recording",
+    "sh": "dark cinematic orchestral march, political intrigue and suspicion, snare drum march, timpani, tuba and trombones, tremolo strings, brooding horn melody in D minor, celesta, film noir tension, game soundtrack, instrumental, high quality studio recording"
+  },
+  "bpm": {
+    "menu": 84,
+    "table": 108,
+    "sh": 92
+  },
+  "keyscale": {
+    "menu": "D phrygian dominant",
+    "table": "D phrygian dominant",
+    "sh": "D minor"
+  }
+}

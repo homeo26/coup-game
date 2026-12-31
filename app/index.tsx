@@ -80,7 +80,8 @@ export default function TabsHost() {
   }, []);
 
   // The table gets the driving heist track; menus keep the calm inn loop.
-  const scene: music.Scene = room?.status === 'playing' ? 'table' : 'menu';
+  const scene: music.Scene =
+    room?.status !== 'playing' ? 'menu' : room.kind === 'sh' ? 'sh' : 'table';
   useEffect(() => {
     music.setScene(scene);
   }, [scene]);
