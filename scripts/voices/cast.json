@@ -1,0 +1,60 @@
+{
+  "en": {
+    "duke": {
+      "ref": "refs/en-duke.flac",
+      "source": "LibriTTS-R dev-clean, speaker 2803",
+      "clip": "en-2803-2.wav"
+    },
+    "captain": {
+      "ref": "refs/en-captain.flac",
+      "source": "LibriTTS-R dev-clean, speaker 777",
+      "clip": "en-777-1.wav",
+      "exaggeration_shift": 0.05
+    },
+    "ambassador": {
+      "ref": "refs/en-ambassador.flac",
+      "source": "LibriTTS-R dev-clean, speaker 6241",
+      "clip": "en-6241-4.wav"
+    },
+    "assassin": {
+      "ref": "refs/en-assassin.flac",
+      "source": "LibriTTS-R dev-clean, speaker 6319",
+      "clip": "en-6319-1.wav",
+      "exaggeration_shift": -0.1
+    },
+    "contessa": {
+      "ref": "refs/en-contessa.flac",
+      "source": "LibriTTS-R dev-clean, speaker 5895",
+      "clip": "en-5895-3.wav"
+    }
+  },
+  "ar": {
+    "duke": {
+      "ref": "refs/ar-duke.flac",
+      "source": "FLEURS ar_eg train",
+      "clip": "ar-fleurs-m-1682.wav"
+    },
+    "captain": {
+      "ref": "refs/ar-captain.flac",
+      "source": "FLEURS ar_eg train",
+      "clip": "ar-fleurs-m-1282.wav",
+      "exaggeration_shift": 0.05
+    },
+    "ambassador": {
+      "ref": "refs/ar-ambassador.flac",
+      "source": "ArVoice Human_3 (Arabic Speech Corpus)",
+      "clip": "ar-asc-7.wav"
+    },
+    "assassin": {
+      "ref": "refs/ar-assassin.flac",
+      "source": "FLEURS ar_eg dev",
+      "clip": "ar-fleurs-268.wav",
+      "exaggeration_shift": -0.1
+    },
+    "contessa": {
+      "ref": "refs/ar-contessa.flac",
+      "source": "FLEURS ar_eg dev",
+      "clip": "ar-fleurs-242.wav"
+    }
+  }
+}
