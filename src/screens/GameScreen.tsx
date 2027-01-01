@@ -58,6 +58,8 @@ import { RolePortrait } from '../components/RolePortrait';
 import { Avatar } from '../components/Avatar';
 import { Breathing } from '../components/Breathing';
 import { MessageSheet, SheetMessage } from '../components/MessageSheet';
+import { CardCrack, DeadAvatar, SeatFx, StrikeFx, useRecoil } from '../components/KillFx';
+import { freshEntries, useKillFx } from '../components/useKillFx';
 import { useRoom } from '../net/RoomContext';
 import { getSettings, useSettings } from '../settings';
 import { influence, isAlive, pendingResponders, standings } from '../engine/engine';
@@ -350,6 +352,7 @@ function TableSeat({
   dense,
   tell,
   dealAt,
+  fx,
 }: {
   p: PlayerState;
   avatar?: string;
@@ -375,6 +378,8 @@ function TableSeat({
   tell?: number;
   /** Mid-deal: ms after which each card lands, or null while a deal is pending. */
   dealAt?: number[] | null;
+  /** Kill effects playing on this seat. */
+  fx?: SeatFx;
 }) {
   const theme = useTheme();
   const styles = useStyles(makeStyles);
@@ -449,9 +454,12 @@ function TableSeat({
     transform: [{ scale: nudge.value * (1 + 0.08 * pulse.value * turnSv.value) }],
   }));
   const nudgeStyle = useAnimatedStyle(() => ({ transform: [{ scale: nudge.value }] }));
+  const rtl = isRTL();
+  const recoil = useRecoil(fx?.strike, rtl ? -1 : 1);
 
   return (
     <Animated.View
+      testID={`coup-seat-${p.name}`}
       style={[
         shiverStyle,
         styles.tableSeat,
@@ -494,6 +502,16 @@ function TableSeat({
                 <Animated.View entering={dealAt !== undefined ? undefined : FlipInEasyY.duration(500)}>
                   <InfluenceCard role={c.role} dead={c.revealed} width={CARD} />
                 </Animated.View>
+                {fx?.cracks?.[i] ? (
+                  <CardCrack
+                    key={fx.cracks[i].key}
+                    role={c.role}
+                    kind={fx.cracks[i].kind}
+                    delay={fx.cracks[i].delay}
+                    width={CARD}
+                    faceDown={!showFaces}
+                  />
+                ) : null}
               </DealtIn>
             ) : (
               <DealtIn
@@ -520,17 +538,11 @@ function TableSeat({
           )}
         </View>
         <Animated.View style={nudgeStyle}>
-          <View style={dead ? styles.seatDeadAvatar : undefined}>
-            <Avatar id={avatar} size={AV} ring={2.5} />
-          </View>
-          {dead ? (
-            <View
-              pointerEvents="none"
-              style={[styles.deadVeil, { width: AV, height: AV, borderRadius: AV / 2 }]}
-            >
-              <Ionicons name="skull" size={Math.round(AV * 0.46)} color={theme.colors.inkFaint} />
-            </View>
-          ) : null}
+          <Animated.View style={recoil}>
+            <DeadAvatar dead={dead} size={AV} stamp={fx?.skull}>
+              <Avatar id={avatar} size={AV} ring={2.5} />
+            </DeadAvatar>
+          </Animated.View>
           {/* pulsing turn ring */}
           <Animated.View
             pointerEvents="none"
@@ -597,6 +609,16 @@ function TableSeat({
         </Animated.View>
         {dead || dense ? null : <AnimatedCoins amount={p.coins} size={COIN} chip />}
       </Pressy>
+      {fx?.strike ? (
+        <StrikeFx
+          key={fx.strike.key}
+          kind={fx.strike.kind}
+          delay={fx.strike.delay}
+          size={AV}
+          center={{ x: SEAT_W / 2, y: AV / 2 }}
+          mirror={rtl}
+        />
+      ) : null}
       {emote ? (
         <Animated.View
           key={emote}
@@ -1123,15 +1145,47 @@ export function GameScreen() {
     }
   };
 
+  // Coups and assassinations: the attack flies from the actor now, and the
+  // blow lands on the victim's seat (useKillFx) as it arrives.
+  const kill = useKillFx(g, (kind, actorId, victimId, impact) => {
+    if (boxRef.current.w > 0 && impact > 0) {
+      const key = -Date.now();
+      setAttack({ key, kind, from: seatPoint(actorId), to: seatPoint(victimId) });
+      setTimeout(() => setAttack((a) => (a?.key === key ? null : a)), 700);
+    }
+    if (kind === 'coup') {
+      setTimeout(() => haptics.medium(), impact);
+      // the camera shakes as the coup lands (none with reduced motion)
+      if (impact > 0) {
+        shake.value = withDelay(
+          impact,
+          withSequence(
+            withTiming(-11, { duration: 50 }),
+            withTiming(10, { duration: 55 }),
+            withTiming(-7, { duration: 55 }),
+            withTiming(4, { duration: 60 }),
+            withTiming(0, { duration: 80 }),
+          ),
+        );
+      }
+    }
+  });
+
   // Every new game event floats an animated banner over the table, so
   // mid-game actions are impossible to miss.
-  const logLen = g?.log.length ?? 0;
-  const seenLen = useRef(logLen);
+  // The engine caps the log at LOG_CAP entries, so its length stops growing in a long game:
+  // count new entries against the previous log instead, with our own running key.
+  const seenLog = useRef(g?.log ?? []);
+  const eventSeq = useRef(0);
+  const [logKey, setLogKey] = useState(0);
   useEffect(() => {
-    const prev = seenLen.current;
-    seenLen.current = logLen;
-    if (logLen > prev && g) {
-      const entry = g.log[logLen - 1];
+    if (!g) return;
+    const fresh = freshEntries(seenLog.current, g.log);
+    seenLog.current = g.log;
+    if (fresh.length > 0) {
+      const entry = fresh[fresh.length - 1];
+      const key = ++eventSeq.current;
+      setLogKey(key);
       if (entry.key === 'logWinner') {
         sound.play(g.winner && g.winner === myId ? 'win' : 'lose');
       } else {
@@ -1141,34 +1195,19 @@ export function GameScreen() {
         const reaction = reactionFor(entry, g);
         if (reaction) setTimeout(() => sound.play(reaction), 620);
       }
-      // directional attack visuals
-      if (tableBox.w > 0 && entry.params?.a) {
-        const actor = g.players.find((pl) => pl.name === entry.params!.a);
+      // a steal drags coins from the victim to the thief (coups and
+      // assassinations fly from useKillFx above)
+      if (tableBox.w > 0 && entry.key === 'logSteal' && entry.params?.a) {
+        const thief = g.players.find((pl) => pl.name === entry.params!.a);
         const victim = g.players.find((pl) => pl.name === entry.params!.b);
-        const kind =
-          entry.key === 'logSteal'
-            ? 'steal'
-            : entry.key === 'logAssassinate'
-              ? 'assassinate'
-              : entry.key === 'logCoup'
-                ? 'coup'
-                : null;
-        if (kind && actor && victim) {
-          // a steal drags coins from the victim to the thief; the others
-          // travel from the actor to their target
-          const from = kind === 'steal' ? seatPoint(victim.id) : seatPoint(actor.id);
-          const to = kind === 'steal' ? seatPoint(actor.id) : seatPoint(victim.id);
-          setAttack({ key: logLen, kind, from, to });
-          setTimeout(() => setAttack((a) => (a?.key === logLen ? null : a)), 700);
-          if (kind === 'coup') {
-            haptics.medium();
-            shake.value = withSequence(
-              withTiming(-9, { duration: 55 }),
-              withTiming(8, { duration: 55 }),
-              withTiming(-5, { duration: 50 }),
-              withTiming(0, { duration: 70 }),
-            );
-          }
+        if (thief && victim) {
+          setAttack({
+            key: key,
+            kind: 'steal',
+            from: seatPoint(victim.id),
+            to: seatPoint(thief.id),
+          });
+          setTimeout(() => setAttack((a) => (a?.key === key ? null : a)), 700);
         }
       }
       // a bluffing bot gives a tell (offline only, and only when asked for)
@@ -1199,23 +1238,23 @@ export function GameScreen() {
               ? { x: 0.5, y: 0.64 }
               : SEAT_ANCHORS[opp.length]?.[idx] ?? { x: 0.5, y: 0.3 };
           setFly({
-            key: logLen,
+            key: key,
             from: { x: anchor.x * tableBox.w - 17, y: anchor.y * tableBox.h + 40 },
           });
-          setTimeout(() => setFly((f) => (f?.key === logLen ? null : f)), 600);
+          setTimeout(() => setFly((f) => (f?.key === key ? null : f)), 600);
         }
       }
       const bigEvent = BANNER_ALWAYS.has(entry.key);
       if (!denseRef.current || bigEvent) {
-        setBanner({ entry, key: logLen });
+        setBanner({ entry, key: key });
         if (bannerTimer.current) clearTimeout(bannerTimer.current);
         bannerTimer.current = setTimeout(
-          () => setBanner((b) => (b?.key === logLen ? null : b)),
+          () => setBanner((b) => (b?.key === key ? null : b)),
           2100,
         );
       }
     }
-  }, [logLen, g]);
+  }, [g]);
 
   if (!g || !me) return null;
   /** A fresh game whose deal has not run yet: keep every hand hidden. */
@@ -1226,6 +1265,7 @@ export function GameScreen() {
   const seatDealAt = (id: string): number[] | null | undefined =>
     deal === null ? undefined : deal === 'pending' ? null : deal[id];
   const rtl = isRTL();
+  const myCracks = kill.fx[me.id]?.cracks;
   const opponents = g.players.filter((p) => p.id !== me.id);
   /** Crowded table (5-6 players): thin everything out. */
   const dense = opponents.length >= 4;
@@ -1924,7 +1964,7 @@ export function GameScreen() {
       {/* Log strip — animates on every new event */}
       <Pressy scaleTo={0.98} style={styles.logStrip} onPress={() => setLogOpen(true)}>
         <Animated.View
-          key={logLen}
+          key={logKey}
           entering={FadeInDown.duration(280)}
           style={[styles.logStripInner, rtl && styles.rowReverse]}
         >
@@ -2003,7 +2043,7 @@ export function GameScreen() {
           <Animated.View
             key={`in-${p.id}`}
             entering={dealing ? FadeIn.duration(200) : ZoomIn.duration(360).delay(120 + i * 90)}
-            style={StyleSheet.absoluteFill}
+            style={[StyleSheet.absoluteFill, kill.fx[p.id] && styles.seatOnTop]}
             pointerEvents="box-none"
           >
           <TableSeat
@@ -2021,6 +2061,7 @@ export function GameScreen() {
             dense={dense}
             tell={tells[p.id]}
             dealAt={seatDealAt(p.id)}
+            fx={kill.fx[p.id]}
             onTarget={() => {
               if (!targetable(p)) return;
               haptics.selection();
@@ -2094,6 +2135,7 @@ export function GameScreen() {
           passed={hasPassed(me.id)}
           dense={dense}
           dealAt={seatDealAt(me.id)}
+          fx={kill.fx[me.id]}
           showFaces
         />
       </Animated.View>
@@ -2117,7 +2159,7 @@ export function GameScreen() {
           </View>
           <AnimatedCoins amount={me.coins} size={20} chip />
         </View>
-        <View style={styles.hand}>
+        <View style={styles.hand} testID="my-hand">
           {me.cards.map((c, i) => (
             <Pressy
               key={i}
@@ -2144,6 +2186,16 @@ export function GameScreen() {
                     tilt={i === 0 ? -3 : 3}
                   />
                 </Animated.View>
+                {myCracks?.[i] ? (
+                  <CardCrack
+                    key={myCracks[i].key}
+                    role={c.role}
+                    kind={myCracks[i].kind}
+                    delay={myCracks[i].delay}
+                    width={92}
+                    tilt={i === 0 ? -3 : 3}
+                  />
+                ) : null}
               </DealtIn>
             </Pressy>
           ))}
@@ -2160,6 +2212,7 @@ export function GameScreen() {
           entering={SlideInDown.duration(320).easing(Easing.out(Easing.cubic))}
           exiting={SlideOutDown.duration(240).easing(Easing.in(Easing.cubic))}
           style={styles.sheet}
+          testID="coup-sheet"
           onLayout={(e) => setSheetH(e.nativeEvent.layout.height)}
         >
           <View style={styles.sheetHandle} />
@@ -2177,8 +2230,8 @@ export function GameScreen() {
         </Animated.View>
       ) : null}
 
-      {/* Game over — final standings */}
-      {g.phase === 'game_over' && winner ? (
+      {/* Game over — final standings, once the last blow has played */}
+      {g.phase === 'game_over' && winner && !kill.busy ? (
         <Animated.View entering={FadeIn.duration(350)} style={styles.winOverlay}>
           {/* scrolls when the standings are taller than the screen */}
           <ScrollView
@@ -2572,19 +2625,8 @@ const makeStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    seatDeadAvatar: {
-      opacity: 0.5,
-    },
-    deadVeil: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: 'rgba(8,10,14,0.42)',
-      borderWidth: 1.5,
-      borderColor: 'rgba(233,235,240,0.18)',
-    },
+    /** A seat under a kill effect draws above its neighbours. */
+    seatOnTop: { zIndex: 40 },
     respondBadge: {
       position: 'absolute',
       top: -3,

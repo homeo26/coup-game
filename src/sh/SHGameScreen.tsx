@@ -30,6 +30,7 @@ import { Pressy } from '../components/Pressy';
 import { Avatar } from '../components/Avatar';
 import { Hourglass } from '../components/Hourglass';
 import { MessageSheet, SheetMessage } from '../components/MessageSheet';
+import { useExecutionFx } from '../components/useKillFx';
 import { useRoom } from '../net/RoomContext';
 import { useSettings } from '../settings';
 import { t, isRTL } from '../i18n';
@@ -247,6 +248,9 @@ export function SHGameScreen() {
     }
     invSeen.current = n;
   }, [myInvestigations]);
+
+  // An executed player's seat takes the slash and the skull stamp
+  const exec = useExecutionFx(s);
 
   // Sounds and haptics for what just happened
   const prevLog = useRef<LogEntry[] | null>(null);
@@ -988,8 +992,9 @@ export function SHGameScreen() {
   ) : null;
 
   const winLook = s.winner ? ROLE_LOOK[s.winner] : null;
+  // the game-over card waits for an execution to finish playing
   const gameOverOverlay =
-    s.phase === 'game_over' && winLook ? (
+    s.phase === 'game_over' && winLook && !exec.busy ? (
       <Animated.View
         entering={FadeIn.duration(350)}
         style={styles.overlay}
@@ -1222,8 +1227,17 @@ export function SHGameScreen() {
         </Animated.View>
         <View style={[styles.seats, row, { width: contentW }]}>
           {s.players.map((pl, i) => (
-            <Animated.View key={pl.id} entering={ZoomIn.duration(320).delay(80 + i * 50)}>
-              <Seat info={seatInfo(pl)} width={seatW} onPress={() => pickPlayer(pl.id)} />
+            <Animated.View
+              key={pl.id}
+              entering={ZoomIn.duration(320).delay(80 + i * 50)}
+              style={exec.fx[pl.id] ? styles.seatOnTop : null}
+            >
+              <Seat
+                info={seatInfo(pl)}
+                width={seatW}
+                fx={exec.fx[pl.id]}
+                onPress={() => pickPlayer(pl.id)}
+              />
             </Animated.View>
           ))}
         </View>
@@ -1384,6 +1398,8 @@ const makeStyles = (theme: Theme) =>
       columnGap: 4,
       rowGap: 4,
     },
+    /** A seat under the execution effect draws above its neighbours. */
+    seatOnTop: { zIndex: 10 },
     sheet: {
       backgroundColor: theme.colors.surfaceElevated,
       borderTopLeftRadius: 22,

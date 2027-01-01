@@ -8,10 +8,12 @@ import { StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { Avatar } from '../../components/Avatar';
+import { DeadAvatar, SeatFx, StrikeFx, useRecoil } from '../../components/KillFx';
 import { Hourglass } from '../../components/Hourglass';
 import { Pressy } from '../../components/Pressy';
 import { font, theme } from '../../theme';
 import { Party, SHRole } from '../types';
+import { isRTL } from '../../i18n';
 import { sht } from '../i18n';
 import { ROLE_LOOK, SH_COLORS } from './palette';
 
@@ -38,12 +40,17 @@ export function Seat({
   info,
   width,
   onPress,
+  fx,
 }: {
   info: SeatInfo;
   width: number;
   onPress: () => void;
+  /** An execution playing on this seat. */
+  fx?: SeatFx;
 }) {
   const size = width < 64 ? 34 : 40;
+  const rtl = isRTL();
+  const recoil = useRecoil(fx?.strike, rtl ? -1 : 1);
   const ring = size + 6;
   const knowLook = info.know
     ? 'role' in info.know
@@ -100,17 +107,17 @@ export function Seat({
             officeColor ? { borderColor: officeColor } : null,
           ]}
         >
-          <View style={!info.alive ? styles.deadAvatar : null}>
-            <Avatar id={info.avatar} size={size} ring={1.5} />
-          </View>
+          <Animated.View style={recoil}>
+            <DeadAvatar
+              dead={!info.alive}
+              size={size}
+              stamp={fx?.skull}
+              icon={info.gone ? 'exit-outline' : 'skull'}
+            >
+              <Avatar id={info.avatar} size={size} ring={1.5} />
+            </DeadAvatar>
+          </Animated.View>
         </View>
-        {!info.alive ? (
-          <View
-            style={[styles.veil, { width: ring, height: ring, borderRadius: ring / 2 }]}
-          >
-            <Ionicons name="close" size={size * 0.6} color={theme.colors.danger} />
-          </View>
-        ) : null}
         {knowLook ? (
           isHitler ? (
             <View style={[styles.badge, styles.badgeTopEnd, styles.hitlerBadge]}>
@@ -183,6 +190,17 @@ export function Seat({
       >
         {status ?? ' '}
       </Text>
+      {fx?.strike ? (
+        <StrikeFx
+          key={fx.strike.key}
+          kind={fx.strike.kind}
+          delay={fx.strike.delay}
+          size={size}
+          // the avatar box sits 5px down (padding), inside a 1.5px border
+          center={{ x: width / 2 - 1.5, y: 5 + ring / 2 }}
+          mirror={rtl}
+        />
+      ) : null}
     </Pressy>
   );
 }
@@ -212,14 +230,6 @@ const styles = StyleSheet.create({
   ring: {
     borderWidth: 2,
     borderColor: 'transparent',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  deadAvatar: { opacity: 0.35 },
-  veil: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
