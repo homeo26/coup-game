@@ -42,10 +42,45 @@ store.stalled = store.stalled ?? {};
 
 let enabled = false;
 
-/** Browsers refuse audio before the first tap; until then the web build waits (see the end of the file). */
+type Activation = { userActivation?: { hasBeenActive: boolean; isActive: boolean } };
+
+/** Web: the browser lets this page play sound without a tap (see probeAutoplay). */
+let autoplayAllowed = false;
+
+/**
+ * Browsers refuse sound before the first tap, unless they let this site autoplay (an installed
+ * app on Android, a site the visitor plays often in desktop Chrome). Until one of those, the web
+ * build waits (see the end of the file).
+ */
 const mayStart = () =>
   !WEB ||
-  (navigator as { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive !== false;
+  autoplayAllowed ||
+  (navigator as Activation).userActivation?.hasBeenActive !== false;
+
+// 10 ms of silence: asking the browser to play it answers "may this page autoplay?" without
+// downloading a music loop first.
+const SILENCE =
+  'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgI' +
+  'CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
+let probed = false;
+
+/** Web: start the music as the page renders wherever the browser allows it. */
+function probeAutoplay() {
+  if (probed || !WEB || typeof Audio === 'undefined') return;
+  probed = true;
+  const policy = (navigator as { getAutoplayPolicy?: (t: string) => string }).getAutoplayPolicy;
+  if (policy && policy.call(navigator, 'mediaelement') !== 'allowed') return; // Firefox answers directly
+  const probe = new Audio(SILENCE);
+  probe.volume = 0;
+  probe
+    .play()
+    .then(() => {
+      probe.pause();
+      autoplayAllowed = true;
+      if (enabled) start();
+    })
+    .catch(() => {}); // refused: the first tap starts it instead
+}
 
 type WebPlayer = AudioPlayer & { media?: HTMLAudioElement };
 
@@ -135,6 +170,7 @@ export function start(scene: Scene = store.scene ?? 'menu') {
     ensureAudioMode();
     enabled = true;
     store.scene = scene;
+    probeAutoplay();
     SCENES.forEach((s) => {
       if (s !== scene) fade(s, 0);
     });
@@ -208,8 +244,8 @@ export function stop() {
   });
 }
 
-// Browsers only start audio from a tap. The web build creates and starts the
-// loop on one, retries on every later tap, and on the first tap also primes the
+// Where the browser doesn't allow autoplay, audio starts only from a tap. The web build
+// creates and starts the loop on one, retries on every later tap, and on the first tap also primes the
 // other loops: Safari refuses play() on an element that was never started from
 // a tap, which would leave the table music silent until the player next touched
 // the screen.
@@ -217,6 +253,9 @@ if (WEB && typeof document !== 'undefined') {
   let primed = false;
   const kick = () => {
     if (!enabled || !store.scene) return;
+    // a touch's pointerdown doesn't unlock audio yet; its pointerup / touchend will
+    const act = (navigator as Activation).userActivation;
+    if (!autoplayAllowed && act && !act.isActive) return;
     if (!primed) {
       primed = true;
       SCENES.forEach((s) => {
@@ -241,5 +280,8 @@ if (WEB && typeof document !== 'undefined') {
       playLoop(p);
     }
   };
-  for (const ev of ['touchend', 'pointerup', 'keydown']) document.addEventListener(ev, kick, true);
+  // pointerdown / mousedown: a mouse press unlocks audio, so the music starts on the press
+  for (const ev of ['pointerdown', 'mousedown', 'touchend', 'pointerup', 'keydown']) {
+    document.addEventListener(ev, kick, true);
+  }
 }
