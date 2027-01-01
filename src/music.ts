@@ -57,6 +57,16 @@ function sounding(p: AudioPlayer): boolean {
   return WEB ? !p.paused : p.playing;
 }
 
+/**
+ * Start a player. On web the element's play() promise is caught here: a pause that lands
+ * before it resolves (a quick cross-fade, the first-tap priming) rejects it, which is expected.
+ */
+function playLoop(p: AudioPlayer) {
+  const media = (p as WebPlayer).media;
+  if (WEB && media) media.play().catch(() => {}); // onplay updates the player's own state
+  else p.play();
+}
+
 function player(scene: Scene): AudioPlayer | null {
   try {
     let p = store.players![scene];
@@ -85,7 +95,7 @@ function fade(scene: Scene, to: number) {
   if (!p) return;
   cancelFade(scene);
   try {
-    if (to > 0 && !sounding(p)) p.play();
+    if (to > 0 && !sounding(p)) playLoop(p);
   } catch {}
   const steps = 14;
   const from = p.volume ?? 0;
@@ -147,7 +157,7 @@ function rebuild(scene: Scene) {
   if (!p) return;
   p.volume = PEAK[scene];
   try {
-    p.play();
+    playLoop(p);
   } catch {}
 }
 
@@ -174,7 +184,7 @@ export function ensurePlaying() {
     if (!sounding(p)) {
       cancelFade(scene);
       p.volume = PEAK[scene];
-      p.play();
+      playLoop(p);
       return;
     }
     if (!store.fades![scene] && p.volume < PEAK[scene] * 0.9) p.volume = PEAK[scene];
@@ -216,7 +226,7 @@ if (WEB && typeof document !== 'undefined') {
         try {
           q.muted = true; // iOS ignores volume, so mute the priming play
           q.volume = 0;
-          q.play();
+          playLoop(q);
           setTimeout(() => {
             if (store.scene !== s && !store.fades![s]) q.pause();
             q.muted = false;
@@ -228,7 +238,7 @@ if (WEB && typeof document !== 'undefined') {
     if (p && !sounding(p)) {
       cancelFade(store.scene);
       p.volume = PEAK[store.scene];
-      p.play();
+      playLoop(p);
     }
   };
   for (const ev of ['touchend', 'pointerup', 'keydown']) document.addEventListener(ev, kick, true);
