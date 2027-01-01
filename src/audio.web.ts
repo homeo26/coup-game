@@ -34,7 +34,9 @@ function unlock() {
   s.start(0);
 }
 if (typeof document !== 'undefined') {
-  for (const ev of ['touchend', 'pointerup', 'keydown']) document.addEventListener(ev, unlock, true);
+  for (const ev of ['pointerdown', 'mousedown', 'touchend', 'pointerup', 'keydown']) {
+    document.addEventListener(ev, unlock, true);
+  }
 }
 
 const buffers = new Map<string, Promise<AudioBuffer>>();
