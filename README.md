@@ -226,9 +226,10 @@ firebase deploy --only firestore:rules
 
 ## Credits
 
-Sound effects from [Kenney](https://kenney.nl)'s *Casino Audio* and
-*Interface Sounds* packs, avatars from Kenney's *Animal Pack* (all
-CC0 — public domain). Music: composed for the game ([scripts/music/](scripts/music/README.md)): three cues on one
+Sound effects: synthesised for the game from scratch
+([scripts/sfx/synth.py](scripts/sfx/synth.py)): qanun-like plucks tuned to the
+soundtrack's D Hijaz, darbuka strokes, coins and cards, in one shared room.
+Avatars from [Kenney](https://kenney.nl)'s *Animal Pack* (CC0, public domain). Music: composed for the game ([scripts/music/](scripts/music/README.md)): three cues on one
 leitmotif, scored in code, rendered with the MuseScore General soundfont (MIT) and
 re-performed by [ACE-Step 1.5](https://github.com/ace-step/ACE-Step-1.5) (MIT).
 

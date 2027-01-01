@@ -1,8 +1,8 @@
 /**
  * Sound effects — every call checks the user's sound setting first, so a
- * single toggle silences the whole table. Audio: Kenney "Casino Audio" +
- * "Interface Sounds" packs (CC0), converted to m4a for iOS + Android. Character
- * voices: scripts/voices/ (Chatterbox, see the README credits).
+ * single toggle silences the whole table. Effects: synthesised for the game
+ * (scripts/sfx/synth.py) in the soundtrack's palette. Character voices:
+ * scripts/voices/ (Chatterbox, see the README credits).
  *
  * Uses expo-audio's imperative API (Web Audio on the web build, see
  * audio.web.ts): one AudioPlayer per effect, created lazily on first play
