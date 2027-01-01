@@ -79,7 +79,7 @@ export default function TabsHost() {
     sound.warmup();
   }, []);
 
-  // The table gets the driving heist track; menus keep the calm inn loop.
+  // Each table has its own cue; menus and the lobby share the calm one.
   const scene: music.Scene =
     room?.status !== 'playing' ? 'menu' : room.kind === 'sh' ? 'sh' : 'table';
   useEffect(() => {
@@ -93,7 +93,8 @@ export default function TabsHost() {
     else music.stop();
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
-        if (musicOn) music.start(scene);
+        // no argument: the scene may have changed since this effect ran
+        if (musicOn) music.start();
       } else {
         music.stop();
       }
@@ -101,7 +102,7 @@ export default function TabsHost() {
     // watchdog: sound effects and focus changes can stop the loop
     const tick = setInterval(() => {
       if (musicOn && AppState.currentState === 'active') music.ensurePlaying();
-    }, 4000);
+    }, 2000);
     return () => {
       sub.remove();
       clearInterval(tick);

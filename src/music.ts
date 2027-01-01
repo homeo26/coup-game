@@ -19,25 +19,43 @@ const SOURCES: Record<Scene, number> = {
   table: require('../assets/sounds/music-table.m4a'),
   sh: require('../assets/sounds/music-sh.m4a'),
 };
+const SCENES = Object.keys(SOURCES) as Scene[];
 const PEAK: Record<Scene, number> = { menu: 0.5, table: 0.42, sh: 0.42 };
 const FADE_MS = 700;
+const WEB = Platform.OS === 'web';
 
 interface Store {
   players?: Partial<Record<Scene, AudioPlayer>>;
   scene?: Scene;
-  timers?: ReturnType<typeof setInterval>[];
+  /** The one running fade per scene: a new fade replaces it instead of racing it. */
+  fades?: Partial<Record<Scene, ReturnType<typeof setInterval>>>;
+  /** Web: playback position at the last check, to spot a loop that has stalled. */
+  lastTime?: Partial<Record<Scene, number>>;
+  stalled?: Partial<Record<Scene, number>>;
 }
 const g = globalThis as unknown as { __coupMusic?: Store };
 const store: Store = (g.__coupMusic = g.__coupMusic ?? {});
 store.players = store.players ?? {};
-store.timers = store.timers ?? [];
+store.fades = store.fades ?? {};
+store.lastTime = store.lastTime ?? {};
+store.stalled = store.stalled ?? {};
 
 let enabled = false;
 
 /** Browsers refuse audio before the first tap; until then the web build waits (see the end of the file). */
 const mayStart = () =>
-  Platform.OS !== 'web' ||
+  !WEB ||
   (navigator as { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive !== false;
+
+type WebPlayer = AudioPlayer & { media?: HTMLAudioElement };
+
+/**
+ * Whether the loop is actually sounding. On web the player's `playing` flag turns true as soon
+ * as play() is called, even when the browser refuses it, so ask the media element instead.
+ */
+function sounding(p: AudioPlayer): boolean {
+  return WEB ? !p.paused : p.playing;
+}
 
 function player(scene: Scene): AudioPlayer | null {
   try {
@@ -54,13 +72,20 @@ function player(scene: Scene): AudioPlayer | null {
   }
 }
 
+function cancelFade(scene: Scene) {
+  const id = store.fades![scene];
+  if (id) clearInterval(id);
+  delete store.fades![scene];
+}
+
 /** Ramp a player's volume, starting or pausing it around the fade. */
 function fade(scene: Scene, to: number) {
   if (!mayStart()) return; // web: nothing to fade (or download) before the first tap
-  const p = player(scene);
+  const p = to > 0 ? player(scene) : store.players![scene];
   if (!p) return;
+  cancelFade(scene);
   try {
-    if (to > 0 && !p.playing) p.play();
+    if (to > 0 && !sounding(p)) p.play();
   } catch {}
   const steps = 14;
   const from = p.volume ?? 0;
@@ -71,17 +96,20 @@ function fade(scene: Scene, to: number) {
     try {
       p.volume = Math.max(0, Math.min(1, v));
       if (i >= steps) {
-        clearInterval(id);
+        cancelFade(scene);
         if (to === 0) p.pause();
       }
     } catch {
-      clearInterval(id);
+      cancelFade(scene);
     }
   }, FADE_MS / steps);
-  store.timers!.push(id);
+  store.fades![scene] = id;
 }
 
-/** Switch scenes (no-op when already there). Silent unless start() ran. */
+/**
+ * Switch scenes (no-op when already there). The scene is remembered while the
+ * music is off or in the background, so the right loop comes back with it.
+ */
 export function setScene(scene: Scene) {
   if (store.scene === scene) return;
   const previous = store.scene;
@@ -91,12 +119,13 @@ export function setScene(scene: Scene) {
   fade(scene, PEAK[scene]);
 }
 
+/** Start the music on `scene`, or on the scene last set. */
 export function start(scene: Scene = store.scene ?? 'menu') {
   try {
     ensureAudioMode();
     enabled = true;
     store.scene = scene;
-    (Object.keys(SOURCES) as Scene[]).forEach((s) => {
+    SCENES.forEach((s) => {
       if (s !== scene) fade(s, 0);
     });
     fade(scene, PEAK[scene]);
@@ -105,39 +134,100 @@ export function start(scene: Scene = store.scene ?? 'menu') {
   }
 }
 
+/** Replace a player whose loop has stalled or failed to load (web). */
+function rebuild(scene: Scene) {
+  cancelFade(scene);
+  try {
+    store.players![scene]?.remove();
+  } catch {}
+  delete store.players![scene];
+  delete store.lastTime![scene];
+  delete store.stalled![scene];
+  const p = player(scene);
+  if (!p) return;
+  p.volume = PEAK[scene];
+  try {
+    p.play();
+  } catch {}
+}
+
 /**
- * Keep the current scene alive: audio focus changes, codec pressure or a
- * device quirk can silently stop it, so callers can poll this cheaply.
+ * Keep the current scene alive and the others quiet: audio focus changes, an interrupted or
+ * refused play(), a stalled download or a device quirk can silently stop it, so callers poll
+ * this cheaply.
  */
 export function ensurePlaying() {
-  if (!enabled || !store.scene) return;
-  const p = store.players![store.scene];
+  if (!enabled || !store.scene || !mayStart()) return;
+  const scene = store.scene;
   try {
-    if (p && !p.playing && mayStart()) {
-      p.volume = PEAK[store.scene];
+    SCENES.forEach((s) => {
+      const q = store.players![s];
+      if (s !== scene && q && sounding(q) && !store.fades![s]) fade(s, 0);
+    });
+    const p = player(scene);
+    if (!p) return;
+    const media = (p as WebPlayer).media;
+    if (WEB && media?.error) {
+      rebuild(scene);
+      return;
+    }
+    if (!sounding(p)) {
+      cancelFade(scene);
+      p.volume = PEAK[scene];
       p.play();
+      return;
+    }
+    if (!store.fades![scene] && p.volume < PEAK[scene] * 0.9) p.volume = PEAK[scene];
+    if (WEB && media) {
+      // sounding but not moving for two checks in a row: the element has stalled
+      const t = media.currentTime;
+      store.stalled![scene] = t === store.lastTime![scene] ? (store.stalled![scene] ?? 0) + 1 : 0;
+      store.lastTime![scene] = t;
+      if (store.stalled![scene]! >= 2) rebuild(scene);
     }
   } catch {}
 }
 
 export function stop() {
   enabled = false;
-  try {
-    (Object.keys(SOURCES) as Scene[]).forEach((s) => {
-      const p = store.players![s];
-      if (p?.playing) p.pause();
-    });
-  } catch {}
+  SCENES.forEach((s) => {
+    cancelFade(s);
+    try {
+      store.players![s]?.pause();
+    } catch {}
+  });
 }
 
-// Browsers only start audio from a tap, so the web build creates and starts
-// the loop on one, and retries on each later tap. It checks `paused`: the web
-// player reports `playing` as soon as play() is called, even when refused.
-if (Platform.OS === 'web' && typeof document !== 'undefined') {
+// Browsers only start audio from a tap. The web build creates and starts the
+// loop on one, retries on every later tap, and on the first tap also primes the
+// other loops: Safari refuses play() on an element that was never started from
+// a tap, which would leave the table music silent until the player next touched
+// the screen.
+if (WEB && typeof document !== 'undefined') {
+  let primed = false;
   const kick = () => {
-    const p = enabled && store.scene ? player(store.scene) : null;
-    if (p?.paused) {
-      p.volume = PEAK[store.scene!];
+    if (!enabled || !store.scene) return;
+    if (!primed) {
+      primed = true;
+      SCENES.forEach((s) => {
+        if (s === store.scene) return;
+        const q = player(s);
+        if (!q || sounding(q)) return;
+        try {
+          q.muted = true; // iOS ignores volume, so mute the priming play
+          q.volume = 0;
+          q.play();
+          setTimeout(() => {
+            if (store.scene !== s && !store.fades![s]) q.pause();
+            q.muted = false;
+          }, 250);
+        } catch {}
+      });
+    }
+    const p = player(store.scene);
+    if (p && !sounding(p)) {
+      cancelFade(store.scene);
+      p.volume = PEAK[store.scene];
       p.play();
     }
   };
